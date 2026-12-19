@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hazard — Music Producer, Beats &amp; Instrumentals</title>
+  <meta name="description" content="Official site of Hazard, music producer creating trap, heavy rock-trap hybrids, and custom instrumentals. Stream releases and license beats." />
+  <link rel="canonical" href="https://pages.dev" />
+  <link rel="icon" type="image/png" href="images/hazard-logo.png" />
+  <meta property="og:title" content="Hazard — Music Producer" />
+  <meta property="og:description" content="Interactive beat catalog, releases, and studio credits for Hazard." />
+  <meta property="og:image" content="images/hazard-logo.png" />
+  <meta property="og:type" content="website" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Person",
+      "name": "Hazard",
+      "jobTitle": "Music Producer",
+      "image": "https://pages.dev",
+      "url": "https://pages.dev",
+      "sameAs": [
+        "https://spotify.com",
+        "https://youtube.com",
+        "https://tiktok.com"
+      ]
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #07050f;
+      --panel: #110c1f;
+      --line: rgba(192, 132, 252, 0.22);
+      --glow: rgba(139, 92, 246, 0.45);
+      --text: #f5f3ff;
+      --muted: #a79ec2;
+      --accent: #c084fc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(60rem 32rem at 50% 24rem, var(--glow), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 1.5rem 1rem 4rem;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    nav {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 1rem; margin-bottom: 3.25rem;
+    }
+    .brand {
+      display: inline-flex; align-items: center; gap: 0.55rem;
+      font-weight: 700; letter-spacing: 0.08em;
+    }
+    .nav-logo {
+      width: 34px; height: 24px; object-fit: cover;
+      object-position: center 62%;
+      mix-blend-mode: screen;
+      filter: drop-shadow(0 0 8px rgba(192, 132, 252, 0.75));
+    }
+    .hero-logo {
+      display: block;
+      width: min(260px, 68vw);
+      height: 112px;
+      margin: 0 auto 1.25rem;
+      object-fit: cover;
+      object-position: center 66%;
+      mix-blend-mode: screen;
+      filter: drop-shadow(0 0 22px rgba(192, 132, 252, 0.85));
+    }
+    .pill-links {
+      display: flex; gap: 1.25rem; padding: 0.55rem 1.25rem;
+      border: 1px solid var(--line); border-radius: 999px;
+      background: rgba(17, 12, 31, 0.75);
+    }
+    a { color: var(--text); text-decoration: none; font-size: 0.9rem; }
+    .pill-links a { color: var(--muted); }
+    .pill-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-block; padding: 0.65rem 1.35rem; border-radius: 999px;
+      background: var(--text); color: var(--bg); font-weight: 600;
+      border: 0; cursor: pointer; font-size: 0.9rem;
+    }
+    .btn.ghost {
+      background: rgba(192, 132, 252, 0.14); color: var(--text);
+      border: 1px solid var(--line);
+    }
+    header { text-align: center; margin-bottom: 3rem; }
+    h1 {
+      font-size: clamp(2.4rem, 6vw, 4.1rem);
+      line-height: 1.06; letter-spacing: -0.03em; margin-bottom: 1rem;
+    }
+    header p { color: var(--muted); max-width: 34rem; margin: 0 auto 1.6rem; }
+    .dashboard {
+      display: grid; grid-template-columns: 200px 1fr;
+      background: rgba(17, 12, 31, 0.9);
+      border: 1px solid var(--line); border-radius: 18px;
+      box-shadow: 0 24px 80px rgba(88, 28, 135, 0.45);
+      overflow: hidden; margin-bottom: 3.5rem;
+    }
+    aside {
+      padding: 1.25rem; border-right: 1px solid var(--line);
+      display: flex; flex-direction: column; gap: 0.4rem;
+    }
+    .dots { display: flex; gap: 0.4rem; margin-bottom: 1rem; }
+    .dots span { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); opacity: 0.7; }
+    .tab {
+      text-align: left; background: transparent; color: var(--muted);
+      border: 0; padding: 0.55rem 0.75rem; border-radius: 10px; cursor: pointer;
+    }
+    .tab.active, .tab:hover { background: rgba(192, 132, 252, 0.16); color: var(--text); }
+    main { padding: 1.25rem; }
+    .topbar { display: flex; gap: 0.75rem; margin-bottom: 1rem; }
+    .topbar input {
+      flex: 1; background: #090612; color: var(--text);
+      border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.85rem;
+    }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
+    .card {
+      background: #0b0716; border: 1px solid var(--line);
+      border-radius: 12px; padding: 0.9rem 1rem;
+    }
+    .card small { color: var(--muted); display: block; }
+    .card strong { font-size: 1.45rem; }
+    .track {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 0.75rem; padding: 0.7rem 0.85rem;
+      border-bottom: 1px solid rgba(192, 132, 252, 0.12);
+    }
+    .track small { color: var(--muted); display: block; }
+    audio { width: 100%; margin-top: 1rem; }
+    .bento { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+    @media (max-width: 720px) {
+      .dashboard { grid-template-columns: 1fr; }
+      aside { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
+      .pill-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav aria-label="Primary">
+      <a class="brand" href="#top">
+        <img class="nav-logo" src="images/hazard-logo.png" alt="Hazard emblem" />
+        <span>HAZARD</span>
+      </a>
+      <div class="pill-links">
+        <a href="#catalog">Beats</a>
+        <a href="#services">Services</a>
+        <a href="#credits">Credits</a>
+      </div>
+      <a class="btn ghost" href="#contact">Book</a>
+    </nav>
+
+    <header id="top">
+      <img class="hero-logo" src="images/hazard-logo.png" alt="Hazard music producer logo" />
+      <h1>Hazard — Music Producer &amp; Beatmaker</h1>
+      <p>Dark trap, heavy rock-trap switches, and custom instrumentals built for vocalists and sync.</p>
+      <a class="btn" href="#catalog">Explore Catalog</a>
+    </header>
+
+    <section id="catalog" class="dashboard" aria-label="Interactive beat catalog">
+      <aside>
+        <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        <button class="tab active" data-cat="all">All Tracks</button>
+        <button class="tab" data-cat="trap">Trap</button>
+        <button class="tab" data-cat="rock-trap">Rock-Trap</button>
+        <button class="tab" data-cat="release">Releases</button>
+      </aside>
+      <main>
+        <div class="topbar">
+          <input id="search" type="search" placeholder="Search title, BPM, key, or mood..." aria-label="Search tracks" />
+        </div>
+        <div class="stats">
+          <div class="card"><small>Selected BPM</small><strong id="stat-bpm">142</strong></div>
+          <div class="card"><small>Musical Key</small><strong id="stat-key">F# Minor</strong></div>
+        </div>
+        <div id="list"></div>
+        <audio id="player" controls preload="none"></audio>
+      </main>
+    </section>
+
+    <section id="services" class="bento">
+      <article class="card">
+        <h2>Custom Production</h2>
+        <p>Original instrumentals arranged around your vocal range, tempo, and beat switches.</p>
+      </article>
+      <article class="card">
+        <h2>Mix &amp; Master</h2>
+        <p>Punchy low end and streaming-ready loudness for Spotify, Apple Music, and Anghami.</p>
+      </article>
+      <article class="card" id="credits">
+        <h2>Catalog &amp; Credits</h2>
+        <p>Released tracks including Takser 3ezam, Sebha Twl3, Nemshy Men Hena, Mabt7sesh, and Nsyan.</p>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    const tracks = [
+      { title: "Takser 3ezam", cat: "rock-trap", bpm: 142, key: "F# Minor", mood: "aggressive trap rock drums", src: "audio/takser-3ezam.mp3" },
+      { title: "Sebha Twl3", cat: "release", bpm: 128, key: "C Minor", mood: "dark melodic arabic", src: "audio/sebha-twl3.mp3" },
+      { title: "Nemshy Men Hena", cat: "release", bpm: 118, key: "A Minor", mood: "moody late night", src: "audio/nemshy-men-hena.mp3" },
+      { title: "Mabt7sesh", cat: "trap", bpm: 136, key: "D Minor", mood: "hard 808 bounce", src: "audio/mabt7sesh.mp3" }
+    ];
+
+    let activeCat = "all";
+    const list = document.getElementById("list");
+    const search = document.getElementById("search");
+    const player = document.getElementById("player");
+    const statBpm = document.getElementById("stat-bpm");
+    const statKey = document.getElementById("stat-key");
+
+    function render() {
+      const q = search.value.trim().toLowerCase();
+      const filtered = tracks.filter((t) => {
+        const inCat = activeCat === "all" || t.cat === activeCat;
+        const text = `${t.title} ${t.cat} ${t.bpm} ${t.key} ${t.mood}`.toLowerCase();
+        return inCat && text.includes(q);
+      });
+
+      list.innerHTML = filtered.map((t) => `
+        <div class="track">
+          <div>
+            <strong>${t.title}</strong>
+            <small>${t.cat} • ${t.bpm} BPM • ${t.key}</small>
+          </div>
+          <button class="btn ghost" type="button" data-src="${t.src}" data-bpm="${t.bpm}" data-key="${t.key}">Play</button>
+        </div>
+      `).join("") || `<p style="color:#a79ec2;padding:0.75rem 0;">No matching tracks.</p>`;
+    }
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeCat = btn.dataset.cat;
+        render();
+      });
+    });
+
+    list.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-src]");
+      if (!btn) return;
+      statBpm.textContent = btn.dataset.bpm;
+      statKey.textContent = btn.dataset.key;
+      player.src = btn.dataset.src;
+      player.play().catch(() => {});
+    });
+
+    search.addEventListener("input", render);
+    render();
+  </script>
+</body>
+</html>
