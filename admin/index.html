@@ -47,6 +47,18 @@
     .err { color: var(--bad); font-size: 0.85rem; min-height: 1.2em; }
     .hidden { display: none; }
     a { color: var(--accent); }
+    .btn.danger { color: var(--bad); border-color: rgba(252,165,165,0.4); }
+    .btn:disabled { opacity: 0.55; cursor: default; }
+    td.acts { white-space: nowrap; }
+    td.acts .btn { padding: 0.3rem 0.8rem; font-size: 0.78rem; }
+    .badge { background: var(--accent); color: var(--bg); border-radius: 999px; padding: 0 0.5rem; font-size: 0.7rem; font-weight: 700; margin-left: 0.3rem; }
+    tr.chatrow td { background: rgba(9,6,18,0.6); }
+    .chat .msgs { display: flex; flex-direction: column; gap: 0.4rem; max-height: 280px; overflow-y: auto; margin: 0.4rem 0 0.7rem; }
+    .msg { max-width: 80%; padding: 0.4rem 0.75rem; border-radius: 12px; background: #090612; border: 1px solid var(--line); white-space: pre-wrap; word-break: break-word; }
+    .msg.admin { align-self: flex-end; background: rgba(124,58,237,0.28); }
+    .msg .who { display: block; font-size: 0.7rem; color: var(--muted); }
+    .reply { display: flex; gap: 0.5rem; align-items: flex-end; }
+    .reply textarea { flex: 1; min-height: 60px; background: #090612; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.7rem; font: inherit; font-size: 0.85rem; resize: vertical; }
   </style>
 </head>
 <body>
@@ -129,7 +141,7 @@
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const SECTION = { top: "Top of page (logo)", catalog: "Releases / Spotify player", about: "About Me", socials: "Social links (bottom)" };
     const EVENT = {
-      open_booking: "Opened the Book form", open_business: "Opened Wanna do business?",
+      open_mytickets: "Opened My tickets", open_booking: "Opened the Book form", open_business: "Opened Wanna do business?",
       booking_sent: "Sent a booking ticket", business_sent: "Sent a business request",
       click_tiktok: "Clicked TikTok", click_instagram: "Clicked Instagram", click_youtube: "Clicked YouTube",
       click_spotify: "Clicked Spotify", click_soundcloud: "Clicked SoundCloud",
@@ -184,7 +196,8 @@
         ["Avg time on site", fmtSecs(x.avg_secs), "active time"],
         ["Left quickly", x.quick || 0, "barely scrolled, under 10s"],
         ["All-time visitors", x.all_time_visitors, `${x.all_time_sessions} visits total`],
-        ["Open tickets", x.open_tickets, "waiting for you"]
+        ["Open tickets", x.open_tickets, "waiting for you"],
+        ["Unread messages", x.unread_messages, "from visitors"]
       ].map(([a, b, c]) => `<div class="card"><small>${a}</small><strong>${esc(b)}</strong><em>${esc(c)}</em></div>`).join("");
 
       const maxDay = Math.max(1, ...s.daily.map((d) => d.visitors));
@@ -212,10 +225,13 @@
 
     function SECTIONS_ORDER() { return ["top", "catalog", "about", "socials"]; }
 
+    let openChat = null;   // ticket whose chat panel is open
+    const drafts = {};     // unsent reply text per ticket
+
     function renderTickets(list) {
       $("#ticketCount").textContent = `(${list.length})`;
       if (!list.length) { $("#tickets").innerHTML = '<tr><td class="muted">No tickets yet.</td></tr>'; return; }
-      $("#tickets").innerHTML = `<tr><th>Ticket</th><th>Received</th><th>Name</th><th>Contact</th><th>What</th><th>Budget</th><th>Notes</th><th>Status</th></tr>` +
+      $("#tickets").innerHTML = `<tr><th>Ticket</th><th>Received</th><th>Name</th><th>Contact</th><th>What</th><th>Budget</th><th>Notes</th><th>Status</th><th></th></tr>` +
         list.map((t) => {
           const isMail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t.contact);
           const handle = t.contact.replace(/^@/, "");
@@ -224,8 +240,39 @@
           const what = t.kind === "business" ? esc(t.service) : `${esc(t.role)} · ${esc(t.service)}${t.target_date ? "<br>" + esc(t.target_date) : ""}`;
           const budget = t.budget ? `${esc(t.budget)} ${esc(t.currency)}` : t.kind === "business" ? "Free" : "Open";
           const opts = STATUSES.map((s) => `<option value="${s}"${s === t.status ? " selected" : ""}>${s}</option>`).join("");
-          return `<tr><td><strong>#${esc(t.id)}</strong>${t.emailed ? "" : '<br><span class="muted">email not sent</span>'}</td><td>${esc(fmtTime(t.created_at))}</td><td>${esc(t.name)}</td><td>${contact}</td><td>${what}</td><td>${budget}</td><td class="notes">${esc(t.notes || "")}</td><td><select data-id="${esc(t.id)}">${opts}</select></td></tr>`;
+          const chatLabel = t.unread ? `Chat <span class="badge">${t.unread} new</span>` : `Chat${t.msgs ? " (" + t.msgs + ")" : ""}`;
+          return `<tr><td><strong>#${esc(t.id)}</strong>${t.emailed ? "" : '<br><span class="muted">email not sent</span>'}</td><td>${esc(fmtTime(t.created_at))}</td><td>${esc(t.name)}</td><td>${contact}</td><td>${what}</td><td>${budget}</td><td class="notes">${esc(t.notes || "")}</td><td><select data-id="${esc(t.id)}">${opts}</select></td><td class="acts"><button class="btn" type="button" data-chat="${esc(t.id)}">${chatLabel}</button> <button class="btn danger" type="button" data-del="${esc(t.id)}">Delete</button></td></tr>` +
+            `<tr class="chatrow hidden" id="chat-${esc(t.id)}"><td colspan="9"></td></tr>`;
         }).join("");
+      if (openChat) openChatPanel(openChat, true).catch(() => {});
+    }
+
+    async function openChatPanel(id, refresh) {
+      const row = document.getElementById("chat-" + id);
+      if (!row) { openChat = null; return; }
+      if (!refresh && openChat === id) { row.classList.add("hidden"); openChat = null; return; }
+      if (openChat && openChat !== id) {
+        const prev = document.getElementById("chat-" + openChat);
+        if (prev) prev.classList.add("hidden");
+      }
+      openChat = id;
+      row.classList.remove("hidden");
+      const j = await api(`/api/admin?view=messages&id=${encodeURIComponent(id)}`);
+      if (!j.ok) return;
+      const msgs = j.messages.length
+        ? j.messages.map((m) => `<div class="msg ${m.sender}"><span class="who">${m.sender === "admin" ? "You" : "Visitor"} · ${esc(fmtTime(m.created_at))}</span>${esc(m.body)}</div>`).join("")
+        : '<p class="muted">No messages yet.</p>';
+      const notes = [];
+      if (!j.has_link) notes.push("This ticket was made before chat existed, so the visitor can't see replies.");
+      else if (!j.mail_replies) notes.push("Replies show up on the visitor's ticket page. They are not emailed to the visitor until a sender domain is set up.");
+      if (j.status === "done" || j.status === "rejected") notes.push("This ticket is closed: the visitor can read but not write.");
+      const cell = row.firstElementChild;
+      cell.innerHTML = `<div class="chat">${notes.map((n) => `<p class="muted">${esc(n)}</p>`).join("")}<div class="msgs">${msgs}</div><div class="reply"><textarea id="draft-${esc(id)}" placeholder="Write a reply..."></textarea><button class="btn primary" type="button" data-send="${esc(id)}">Send</button></div></div>`;
+      const ta = cell.querySelector("textarea");
+      ta.value = drafts[id] || "";
+      ta.addEventListener("input", () => { drafts[id] = ta.value; });
+      const box = cell.querySelector(".msgs");
+      box.scrollTop = box.scrollHeight;
     }
 
     function renderRecent(list) {
@@ -241,15 +288,47 @@
     $("#tickets").addEventListener("change", async (e) => {
       const sel = e.target.closest("select[data-id]");
       if (!sel) return;
-      await api("/api/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: sel.dataset.id, status: sel.value }) });
+      await api("/api/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "status", id: sel.dataset.id, status: sel.value }) });
       load();
+    });
+
+    $("#tickets").addEventListener("click", async (e) => {
+      const chatBtn = e.target.closest("button[data-chat]");
+      if (chatBtn) { openChatPanel(chatBtn.dataset.chat, false).catch(() => {}); return; }
+
+      const delBtn = e.target.closest("button[data-del]");
+      if (delBtn) {
+        const id = delBtn.dataset.del;
+        if (!confirm(`Delete ticket #${id} and all its messages? This cannot be undone.`)) return;
+        await api("/api/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "delete", id }) });
+        if (openChat === id) openChat = null;
+        delete drafts[id];
+        load();
+        return;
+      }
+
+      const sendBtn = e.target.closest("button[data-send]");
+      if (sendBtn) {
+        const id = sendBtn.dataset.send;
+        const ta = document.getElementById("draft-" + id);
+        const body = ta ? ta.value.trim() : "";
+        if (!body) return;
+        sendBtn.disabled = true;
+        const j = await api("/api/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reply", id, body }) });
+        sendBtn.disabled = false;
+        if (j.ok) { drafts[id] = ""; await openChatPanel(id, true); load(); }
+        else alert(j.error || "Couldn't send the reply.");
+      }
     });
 
     async function start() {
       $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
       try { await load(); } catch (_) { return; }
       clearInterval(timer);
-      timer = setInterval(() => load().catch(() => {}), 30000);
+      timer = setInterval(() => {
+        if (document.activeElement && document.activeElement.tagName === "TEXTAREA") return;
+        load().catch(() => {});
+      }, 30000);
     }
 
     $("#loginBtn").addEventListener("click", () => {
