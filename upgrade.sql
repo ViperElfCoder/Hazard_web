@@ -1,0 +1,3 @@
+ALTER TABLE tickets ADD COLUMN token TEXT;
+CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL, read_by_admin INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_messages_ticket ON messages(ticket_id);

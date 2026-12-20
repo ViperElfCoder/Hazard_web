@@ -1,15 +1,20 @@
-// Hazard backend (Cloudflare Pages "advanced mode": one file, works with drag-and-drop uploads)
+// Hazard backend (one file, runs on Cloudflare)
 //
-// Needs in the Pages project settings:
-//   D1 binding      DB              -> your D1 database
+// Needs in the Cloudflare project settings:
+//   D1 binding      DB              -> your D1 database (hazard-db)
 //   Secret          ADMIN_PASSWORD  -> password for /admin/
-//   Secret          RESEND_API_KEY  -> API key from resend.com (to email tickets)
-//   Optional        NOTIFY_EMAIL    -> where tickets are sent (default below)
-//   Optional        MAIL_FROM       -> sender (default: onboarding@resend.dev)
+//   Secret          RESEND_API_KEY  -> API key from resend.com (to send emails)
+//   Optional        NOTIFY_EMAIL    -> where tickets/messages are sent (default below)
+//   Optional        MAIL_FROM       -> sender on your own verified domain,
+//                                      e.g. "Hazard <tickets@yourdomain.com>".
+//                                      Needed to email visitors. Without it, emails only reach you.
 
 const DEFAULT_NOTIFY_EMAIL = "haazard.official@gmail.com";
 const SECTIONS = ["top", "catalog", "about", "socials"];
 const STATUSES = ["open", "confirmed", "done", "rejected"];
+const CHAT_OPEN = ["open", "confirmed"];
+const ID_RULE = /^[A-Z]{3}-[A-Z0-9]{5}$/;
+const TOKEN_RULE = /^[a-f0-9]{32}$/;
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -23,6 +28,8 @@ export default {
     try {
       if (url.pathname === "/api/track") return await handleTrack(request, env);
       if (url.pathname === "/api/ticket") return await handleTicket(request, env, url);
+      if (url.pathname === "/api/my") return await handleMy(request, env);
+      if (url.pathname === "/api/chat") return await handleChat(request, env, url);
       if (url.pathname === "/api/admin") return await handleAdmin(request, env, url);
     } catch (err) {
       console.error(err);
@@ -34,6 +41,33 @@ export default {
 
 const clamp = (n, min, max) => Math.max(min, Math.min(max, Math.round(Number(n) || 0)));
 const clean = (v, max) => String(v ?? "").trim().slice(0, max);
+const isEmail = (v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v || ""));
+const notifyAddress = (env) => env.NOTIFY_EMAIL || DEFAULT_NOTIFY_EMAIL;
+
+/* ----------------------------------------------------------------- email */
+
+async function sendMail(env, { to, subject, text, replyTo }) {
+  if (!env.RESEND_API_KEY) return false;
+  const body = {
+    from: env.MAIL_FROM || "Hazard Site <onboarding@resend.dev>",
+    to: [to],
+    subject,
+    text
+  };
+  if (replyTo && isEmail(replyTo)) body.reply_to = replyTo;
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) console.error("Resend error", r.status, await r.text());
+    return r.ok;
+  } catch (err) {
+    console.error("Resend failed", err);
+    return false;
+  }
+}
 
 /* ---------------------------------------------------------------- visits */
 
@@ -90,6 +124,9 @@ function makeId(prefix) {
   const bytes = crypto.getRandomValues(new Uint8Array(5));
   return prefix + "-" + Array.from(bytes, (x) => ID_CHARS[x % ID_CHARS.length]).join("");
 }
+function makeToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
+}
 
 const BUSINESS_OPTIONS = {
   "beat-dry": { label: "Beat Making (Without Mix & Master)", min: 500 },
@@ -142,14 +179,15 @@ async function handleTicket(request, env, url) {
 
   const prefix = kind === "business" ? "BIZ" : "HZD";
   const createdAt = new Date().toISOString();
+  const token = makeToken();
   let id = "";
   for (let i = 0; i < 6 && !id; i++) {
     const candidate = makeId(prefix);
     try {
       await env.DB.prepare(
-        `INSERT INTO tickets (id, kind, role, name, contact, service, target_date, budget, currency, notes, status, emailed, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 0, ?)`
-      ).bind(candidate, kind, role, name, contact, service, targetDate, budget, currency, notes, createdAt).run();
+        `INSERT INTO tickets (id, kind, role, name, contact, service, target_date, budget, currency, notes, status, emailed, created_at, token)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 0, ?, ?)`
+      ).bind(candidate, kind, role, name, contact, service, targetDate, budget, currency, notes, createdAt, token).run();
       id = candidate;
     } catch (err) {
       if (!String(err).includes("UNIQUE")) throw err;
@@ -160,11 +198,10 @@ async function handleTicket(request, env, url) {
   const emailed = await emailTicket(env, url, { id, kind, role, name, contact, service, targetDate, budget, currency, notes, createdAt });
   if (emailed) await env.DB.prepare("UPDATE tickets SET emailed = 1 WHERE id = ?").bind(id).run();
 
-  return json({ ok: true, id, emailed });
+  return json({ ok: true, id, token, emailed });
 }
 
 async function emailTicket(env, url, t) {
-  if (!env.RESEND_API_KEY) return false;
   const lines = [
     t.kind === "business" ? "NEW BUSINESS REQUEST" : "NEW BOOKING TICKET",
     `Ticket ID: #${t.id}`,
@@ -182,26 +219,82 @@ async function emailTicket(env, url, t) {
     "",
     `Manage tickets: ${url.origin}/admin/`
   ];
-  const body = {
-    from: env.MAIL_FROM || "Hazard Site <onboarding@resend.dev>",
-    to: [env.NOTIFY_EMAIL || DEFAULT_NOTIFY_EMAIL],
+  return sendMail(env, {
+    to: notifyAddress(env),
     subject: `${t.kind === "business" ? "Business request" : "Booking ticket"} #${t.id} - ${t.name}`,
-    text: lines.join("\n")
-  };
-  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t.contact)) body.reply_to = t.contact;
+    text: lines.join("\n"),
+    replyTo: t.contact
+  });
+}
 
-  try {
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    if (!r.ok) console.error("Resend error", r.status, await r.text());
-    return r.ok;
-  } catch (err) {
-    console.error("Resend failed", err);
-    return false;
+/* ------------------------------------------- visitor side: status + chat */
+
+async function findTicket(env, id, token) {
+  if (!ID_RULE.test(String(id || "")) || !TOKEN_RULE.test(String(token || ""))) return null;
+  const t = await env.DB.prepare("SELECT * FROM tickets WHERE id = ?").bind(id).first();
+  if (!t || !t.token || !(await safeEqual(String(token), t.token))) return null;
+  return t;
+}
+
+// "My tickets" list: status of several tickets at once
+async function handleMy(request, env) {
+  if (request.method !== "POST") return json({ ok: false }, 405);
+  let b;
+  try { b = await request.json(); } catch { return json({ ok: false }, 400); }
+  const items = Array.isArray(b.list) ? b.list.slice(0, 20) : [];
+  const out = [];
+  for (const it of items) {
+    const t = await findTicket(env, it && it.id, it && it.token);
+    if (!t) { out.push({ id: String((it && it.id) || ""), gone: true }); continue; }
+    const c = await env.DB.prepare("SELECT COUNT(*) n FROM messages WHERE ticket_id = ? AND sender = 'admin'").bind(t.id).first();
+    out.push({ id: t.id, kind: t.kind, service: t.service, status: t.status, created_at: t.created_at, admin_msgs: c?.n || 0 });
   }
+  return json({ ok: true, tickets: out });
+}
+
+// One ticket: details + messages, and sending a message
+async function handleChat(request, env, url) {
+  if (request.method !== "POST") return json({ ok: false }, 405);
+  let b;
+  try { b = await request.json(); } catch { return json({ ok: false }, 400); }
+
+  const t = await findTicket(env, b.id, b.token);
+  if (!t) return json({ ok: false, error: "Ticket not found." }, 404);
+
+  if (b.action === "send") {
+    if (!CHAT_OPEN.includes(t.status)) return json({ ok: false, error: "This ticket is closed." }, 400);
+    const body = clean(b.body, 1000);
+    if (!body) return json({ ok: false, error: "Write a message first." }, 400);
+
+    const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const recent = await env.DB.prepare("SELECT COUNT(*) n FROM messages WHERE ticket_id = ? AND sender = 'visitor' AND created_at > ?").bind(t.id, tenMinAgo).first();
+    const total = await env.DB.prepare("SELECT COUNT(*) n FROM messages WHERE ticket_id = ?").bind(t.id).first();
+    if ((recent?.n || 0) >= 10 || (total?.n || 0) >= 300) {
+      return json({ ok: false, error: "Too many messages. Please wait a little." }, 429);
+    }
+
+    await env.DB.prepare("INSERT INTO messages (ticket_id, sender, body, created_at, read_by_admin) VALUES (?, 'visitor', ?, ?, 0)")
+      .bind(t.id, body, new Date().toISOString()).run();
+
+    await sendMail(env, {
+      to: notifyAddress(env),
+      subject: `New message on #${t.id} - ${t.name}`,
+      text: `${t.name} wrote on ticket #${t.id}:\n\n${body}\n\nReply here: ${url.origin}/admin/`,
+      replyTo: t.contact
+    });
+  }
+
+  const { results } = await env.DB.prepare("SELECT id, sender, body, created_at FROM messages WHERE ticket_id = ? ORDER BY id LIMIT 300").bind(t.id).all();
+  return json({
+    ok: true,
+    ticket: {
+      id: t.id, kind: t.kind, role: t.role, name: t.name, service: t.service, status: t.status,
+      budget: t.budget, currency: t.currency, target_date: t.target_date, notes: t.notes,
+      created_at: t.created_at, chat_open: CHAT_OPEN.includes(t.status),
+      can_email: isEmail(t.contact), mail_replies: !!env.MAIL_FROM
+    },
+    messages: results
+  });
 }
 
 /* ----------------------------------------------------------------- admin */
@@ -226,16 +319,66 @@ async function handleAdmin(request, env, url) {
   if (request.method === "POST") {
     let b;
     try { b = await request.json(); } catch { return json({ ok: false }, 400); }
-    if (!/^[A-Z]{3}-[A-Z0-9]{5}$/.test(String(b.id || "")) || !STATUSES.includes(b.status)) {
-      return json({ ok: false, error: "Bad request" }, 400);
+    const id = String(b.id || "");
+    if (!ID_RULE.test(id)) return json({ ok: false, error: "Bad request" }, 400);
+    const action = b.action || "status";
+
+    if (action === "status") {
+      if (!STATUSES.includes(b.status)) return json({ ok: false, error: "Bad request" }, 400);
+      await env.DB.prepare("UPDATE tickets SET status = ? WHERE id = ?").bind(b.status, id).run();
+      return json({ ok: true });
     }
-    await env.DB.prepare("UPDATE tickets SET status = ? WHERE id = ?").bind(b.status, b.id).run();
-    return json({ ok: true });
+
+    if (action === "delete") {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM messages WHERE ticket_id = ?").bind(id),
+        env.DB.prepare("DELETE FROM tickets WHERE id = ?").bind(id)
+      ]);
+      return json({ ok: true });
+    }
+
+    if (action === "reply") {
+      const body = clean(b.body, 2000);
+      if (!body) return json({ ok: false, error: "Write a message first." }, 400);
+      const t = await env.DB.prepare("SELECT * FROM tickets WHERE id = ?").bind(id).first();
+      if (!t) return json({ ok: false, error: "Ticket not found." }, 404);
+      await env.DB.prepare("INSERT INTO messages (ticket_id, sender, body, created_at, read_by_admin) VALUES (?, 'admin', ?, ?, 1)")
+        .bind(id, body, new Date().toISOString()).run();
+      let emailed = false;
+      if (t.token && isEmail(t.contact) && env.MAIL_FROM) {
+        emailed = await sendMail(env, {
+          to: t.contact,
+          subject: `Hazard replied to your ticket #${t.id}`,
+          text: `Hi ${t.name},\n\nHazard replied on your ticket #${t.id}:\n\n${body}\n\nOpen your ticket to answer: ${url.origin}/ticket/#${t.id}.${t.token}`,
+          replyTo: notifyAddress(env)
+        });
+      }
+      return json({ ok: true, emailed });
+    }
+
+    return json({ ok: false, error: "Bad request" }, 400);
   }
 
-  if (url.searchParams.get("view") === "tickets") {
-    const { results } = await env.DB.prepare("SELECT * FROM tickets ORDER BY created_at DESC LIMIT 200").all();
+  const view = url.searchParams.get("view") || "stats";
+
+  if (view === "tickets") {
+    const { results } = await env.DB.prepare(
+      `SELECT t.id, t.kind, t.role, t.name, t.contact, t.service, t.target_date, t.budget, t.currency, t.notes, t.status, t.emailed, t.created_at,
+         (SELECT COUNT(*) FROM messages m WHERE m.ticket_id = t.id) msgs,
+         (SELECT COUNT(*) FROM messages m WHERE m.ticket_id = t.id AND m.sender = 'visitor' AND m.read_by_admin = 0) unread
+       FROM tickets t ORDER BY t.created_at DESC LIMIT 200`
+    ).all();
     return json({ ok: true, tickets: results });
+  }
+
+  if (view === "messages") {
+    const id = String(url.searchParams.get("id") || "");
+    if (!ID_RULE.test(id)) return json({ ok: false, error: "Bad request" }, 400);
+    const t = await env.DB.prepare("SELECT status, token FROM tickets WHERE id = ?").bind(id).first();
+    if (!t) return json({ ok: false, error: "Ticket not found." }, 404);
+    const { results } = await env.DB.prepare("SELECT id, sender, body, created_at FROM messages WHERE ticket_id = ? ORDER BY id LIMIT 300").bind(id).all();
+    await env.DB.prepare("UPDATE messages SET read_by_admin = 1 WHERE ticket_id = ? AND sender = 'visitor'").bind(id).run();
+    return json({ ok: true, status: t.status, has_link: !!t.token, mail_replies: !!env.MAIL_FROM, messages: results });
   }
 
   // ---- stats ----
@@ -249,7 +392,7 @@ async function handleAdmin(request, env, url) {
 
   const [
     totals, newVisitors, allTime, today, online, daily, depth, stopped,
-    countries, devices, referrers, events, recent, openTickets
+    countries, devices, referrers, events, recent, openTickets, unreadMsgs
   ] = await env.DB.batch([
     P(`SELECT COUNT(*) sessions, COUNT(DISTINCT vid) visitors, ROUND(AVG(active_secs)) avg_secs,
          SUM(CASE WHEN max_scroll < 20 AND active_secs < 10 THEN 1 ELSE 0 END) quick
@@ -271,7 +414,8 @@ async function handleAdmin(request, env, url) {
          (SELECT COUNT(*) FROM sessions x WHERE x.vid = s.vid) visits,
          (SELECT group_concat(name, ', ') FROM (SELECT name FROM events e WHERE e.sid = s.sid ORDER BY e.id LIMIT 12)) ev
        FROM sessions s WHERE s.started_at >= ? ORDER BY s.last_seen DESC LIMIT 60`, since),
-    P(`SELECT COUNT(*) n FROM tickets WHERE status = 'open'`)
+    P(`SELECT COUNT(*) n FROM tickets WHERE status = 'open'`),
+    P(`SELECT COUNT(*) n FROM messages WHERE sender = 'visitor' AND read_by_admin = 0`)
   ]);
 
   const f = [0, 0, 0, 0];
@@ -287,7 +431,8 @@ async function handleAdmin(request, env, url) {
       all_time_sessions: allTime.results[0].sessions,
       today: today.results[0].n,
       online: online.results[0].n,
-      open_tickets: openTickets.results[0].n
+      open_tickets: openTickets.results[0].n,
+      unread_messages: unreadMsgs.results[0].n
     },
     reach: { saw_top: f[0] + f[1] + f[2] + f[3], saw_catalog: f[1] + f[2] + f[3], saw_about: f[2] + f[3], saw_socials: f[3] },
     stopped: stopped.results,

@@ -1,0 +1,15 @@
+# Hazard
+
+> Official website of Hazard, a music producer creating trap, heavy rock-trap hybrids, and custom instrumentals. Visitors can browse the beat catalog, stream releases, see studio credits, and send a booking or business request.
+
+## Main page
+- [Home](https://hazard.improducer.workers.dev/): Interactive beat catalog, releases, studio credits, and the booking form
+
+## What Hazard offers
+- Original beats and instrumentals in trap and rock-trap styles
+- Custom instrumentals made to order
+- Beat licensing for artists
+- Bookings and business collaborations, requested through the ticket form on the home page
+
+## Contact
+Use the booking or business request form on the home page. Each request gets a private ticket page where Hazard can reply.

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Hazard — Music Producer, Beats &amp; Instrumentals</title>
   <meta name="description" content="Official site of Hazard, music producer creating trap, heavy rock-trap hybrids, and custom instrumentals. Stream releases and license beats." />
-  <link rel="canonical" href="https://pages.dev" />
+  <link rel="canonical" href="https://hazard.improducer.workers.dev/" />
   <link rel="icon" type="image/png" href="images/hazard-logo.png" />
   <meta property="og:title" content="Hazard — Music Producer" />
   <meta property="og:description" content="Interactive beat catalog, releases, and studio credits for Hazard." />
-  <meta property="og:image" content="images/hazard-logo.png" />
+  <meta property="og:image" content="https://hazard.improducer.workers.dev/images/hazard-logo.png" />
   <meta property="og:type" content="website" />
   <script type="application/ld+json">
     {
@@ -394,6 +394,12 @@
     .hidden { display: none; }
     .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
     .ticket-error { color: #fca5a5; }
+    #myList { max-height: 60vh; overflow-y: auto; }
+    .my-item { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.7rem 0.85rem; border: 1px solid var(--line); border-radius: 12px; background: #090612; }
+    .my-item small { color: var(--muted); display: block; }
+    .pill { display: inline-block; border-radius: 999px; padding: 0.05rem 0.6rem; font-size: 0.72rem; border: 1px solid var(--line); text-transform: capitalize; }
+    .pill.open { color: #fde68a; } .pill.confirmed { color: #86efac; } .pill.done { color: #a79ec2; } .pill.rejected { color: #fca5a5; }
+    .badge { background: var(--accent); color: var(--bg); border-radius: 999px; padding: 0 0.5rem; font-size: 0.7rem; font-weight: 700; margin-left: 0.4rem; }
 
     /* ===== MOBILE ONLY (desktop is not affected) ===== */
     @media (max-width: 720px) {
@@ -428,6 +434,7 @@
   </div>
   <div class="wrap">
     <nav aria-label="Primary">
+      <button id="openMyBtn" class="btn ghost" type="button">My tickets</button>
       <button id="openBizBtn" class="btn ghost" type="button">Wanna do business?</button>
       <button id="openTicketBtn" class="btn ghost" type="button">Book</button>
     </nav>
@@ -523,6 +530,7 @@ Making different music عن بقيه الخلق.</p>
         <div class="ticket-field">
           <label for="tkContact">Email or Instagram</label>
           <input id="tkContact" type="text" required placeholder="@handle or email" />
+          <p class="ticket-note" style="margin-top:0.3rem">Hazard's replies will appear under "My tickets" on this site.</p>
         </div>
         <div class="ticket-row">
           <div class="ticket-field">
@@ -567,6 +575,7 @@ Making different music عن بقيه الخلق.</p>
         <p id="ticketStatus" class="ticket-note">Ticket opened and saved in this browser. Copy it or send it by email to lock your slot.</p>
         <div class="ticket-actions">
           <button id="copyTicketBtn" class="btn" type="button">Copy Ticket</button>
+          <a id="openTicketPage" class="btn ghost hidden" href="#">Open ticket &amp; chat</a>
           <a id="emailTicketLink" class="btn ghost" href="#">Send by Email</a>
           <button id="newTicketBtn" class="btn ghost" type="button">New Ticket</button>
         </div>
@@ -634,10 +643,25 @@ Making different music عن بقيه الخلق.</p>
         <p id="bizStatus" class="ticket-note">Request saved in this browser. Copy it or send it by email.</p>
         <div class="ticket-actions">
           <button id="copyBizBtn" class="btn" type="button">Copy Request</button>
+          <a id="openBizPage" class="btn ghost hidden" href="#">Open request &amp; chat</a>
           <a id="emailBizLink" class="btn ghost" href="#">Send by Email</a>
           <button id="newBizBtn" class="btn ghost" type="button">New Request</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- My tickets Modal -->
+  <div id="myModal" class="ticket-backdrop" role="dialog" aria-modal="true" aria-labelledby="myTitle">
+    <div class="ticket-stub">
+      <div class="ticket-head">
+        <div>
+          <strong id="myTitle">My tickets</strong>
+          <div class="ticket-code">ON THIS DEVICE</div>
+        </div>
+        <button id="closeMyBtn" class="btn ghost" type="button" aria-label="Close my tickets">Close</button>
+      </div>
+      <div id="myList" class="ticket-body"></div>
     </div>
   </div>
 
@@ -865,6 +889,71 @@ Making different music عن بقيه الخلق.</p>
       if (e.target === ticketModal) ticketModal.classList.remove("open");
     });
 
+    // ---- My tickets (kept in this browser; each ticket has its own private code) ----
+    const openTicketPage = document.getElementById("openTicketPage");
+    const openBizPage = document.getElementById("openBizPage");
+    const myModal = document.getElementById("myModal");
+    const myList = document.getElementById("myList");
+    const escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const ticketLink = (id, token) => `/ticket/#${id}.${token}`;
+
+    function loadStored() {
+      try { return JSON.parse(localStorage.getItem("hz_tickets") || "[]"); } catch (_) { return []; }
+    }
+    function saveStored(list) {
+      try { localStorage.setItem("hz_tickets", JSON.stringify(list.slice(0, 30))); } catch (_) {}
+    }
+    function rememberTicket(id, token) {
+      const list = loadStored().filter((t) => t.id !== id);
+      list.unshift({ id, token, seen: 0 });
+      saveStored(list);
+    }
+
+    async function openMyTickets() {
+      myModal.classList.add("open");
+      const stored = loadStored();
+      if (!stored.length) {
+        myList.innerHTML = '<p class="ticket-note">No tickets on this device yet. Send one with "Book" or "Wanna do business?" and it will show up here.</p>';
+        return;
+      }
+      myList.innerHTML = '<p class="ticket-note">Loading...</p>';
+      try {
+        const r = await fetch("/api/my", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ list: stored.map((t) => ({ id: t.id, token: t.token })) })
+        });
+        const j = await r.json();
+        if (!j.ok) throw new Error("bad");
+        const byId = {};
+        (j.tickets || []).forEach((t) => { byId[t.id] = t; });
+        const keep = stored.filter((t) => !(byId[t.id] && byId[t.id].gone));
+        if (keep.length !== stored.length) saveStored(keep);
+        if (!keep.length) {
+          myList.innerHTML = '<p class="ticket-note">No tickets on this device yet.</p>';
+          return;
+        }
+        myList.innerHTML = keep.map((t) => {
+          const info = byId[t.id] || {};
+          const fresh = (info.admin_msgs || 0) > (t.seen || 0);
+          return `<div class="my-item">
+            <div>
+              <strong>#${escHtml(t.id)}</strong>${fresh ? '<span class="badge">new reply</span>' : ""}
+              <small>${escHtml(info.service || "")}</small>
+              <span class="pill ${escHtml(info.status || "")}">${escHtml(info.status || "")}</span>
+            </div>
+            <a class="btn ghost" href="${escHtml(ticketLink(t.id, t.token))}">Open</a>
+          </div>`;
+        }).join("");
+      } catch (_) {
+        myList.innerHTML = '<p class="ticket-note ticket-error">Couldn\'t load your tickets. Please try again.</p>';
+      }
+    }
+
+    document.getElementById("openMyBtn").addEventListener("click", openMyTickets);
+    document.getElementById("closeMyBtn").addEventListener("click", () => myModal.classList.remove("open"));
+    myModal.addEventListener("click", (e) => { if (e.target === myModal) myModal.classList.remove("open"); });
+
     // Sends a ticket to the server (which saves it and emails it to Hazard)
     async function sendToServer(kind, payload) {
       try {
@@ -874,7 +963,7 @@ Making different music عن بقيه الخلق.</p>
           body: JSON.stringify(Object.assign({ kind, vid: window.hzVid || "" }, payload))
         });
         const j = await r.json().catch(() => ({}));
-        if (r.ok && j.ok) return { ok: true, id: j.id };
+        if (r.ok && j.ok) return { ok: true, id: j.id, token: j.token };
         if (r.status >= 400 && r.status < 500) return { ok: false, rejected: true, error: j.error || "Please check the form and try again." };
         return { ok: false };
       } catch (_) {
@@ -911,9 +1000,15 @@ Making different music عن بقيه الخلق.</p>
       }
       if (res.ok) {
         data.id = res.id;
-        ticketStatus.textContent = `Ticket #${res.id} was sent to Hazard. Keep this ID. You can also copy it or send it by email.`;
+        ticketStatus.textContent = `Ticket #${res.id} was sent to Hazard. Follow it and chat with Hazard from "My tickets" or the button below.`;
         window.hzTrack && window.hzTrack("booking_sent");
+        if (res.token) {
+          rememberTicket(res.id, res.token);
+          openTicketPage.href = ticketLink(res.id, res.token);
+          openTicketPage.classList.remove("hidden");
+        }
       } else {
+        openTicketPage.classList.add("hidden");
         ticketStatus.textContent = "We couldn't reach the server. Please press Send by Email below so your ticket gets to Hazard.";
       }
       delete data.website;
@@ -1032,9 +1127,15 @@ Making different music عن بقيه الخلق.</p>
       }
       const id = res.ok ? res.id : currentBizId;
       if (res.ok) {
-        bizStatus.textContent = `Request #${id} was sent to Hazard. Keep this ID. You can also copy it or send it by email.`;
+        bizStatus.textContent = `Request #${id} was sent to Hazard. Follow it and chat with Hazard from "My tickets" or the button below.`;
         window.hzTrack && window.hzTrack("business_sent");
+        if (res.token) {
+          rememberTicket(res.id, res.token);
+          openBizPage.href = ticketLink(res.id, res.token);
+          openBizPage.classList.remove("hidden");
+        }
       } else {
+        openBizPage.classList.add("hidden");
         bizStatus.textContent = "We couldn't reach the server. Please press Send by Email below so your request gets to Hazard.";
       }
       const amount = isFree ? "Free" : `${bizBudget.value.trim()} ${bizCurrency.value}`;
@@ -1146,6 +1247,7 @@ Making different music عن بقيه الخلق.</p>
         if (tab) return send({ ev: "tab_" + String(tab.dataset.cat || "").replace(/-/g, "_") });
         if (e.target.closest("#openTicketBtn")) return send({ ev: "open_booking" });
         if (e.target.closest("#openBizBtn")) return send({ ev: "open_business" });
+        if (e.target.closest("#openMyBtn")) return send({ ev: "open_mytickets" });
       });
 
       let spotifyLogged = false;
