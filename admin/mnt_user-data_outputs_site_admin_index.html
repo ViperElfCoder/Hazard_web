@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Hazard Admin</title>
+  <style>
+    :root {
+      --bg: #07050f; --panel: #110c1f; --line: rgba(192,132,252,0.22);
+      --text: #f5f3ff; --muted: #a79ec2; --accent: #c084fc; --good: #86efac; --bad: #fca5a5;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Inter, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; padding: 1.25rem 1rem 4rem; }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+    h1 { font-size: 1.5rem; }
+    h2 { font-size: 1rem; margin-bottom: 0.75rem; }
+    .btn { background: rgba(192,132,252,0.14); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 0.45rem 1rem; font: inherit; font-size: 0.85rem; cursor: pointer; }
+    .btn.primary { background: var(--text); color: var(--bg); font-weight: 600; }
+    select, input { background: #090612; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0.45rem 0.7rem; font: inherit; font-size: 0.85rem; }
+    .top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.25rem; }
+    .tools { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
+    .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .cards { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 1rem; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0.8rem 1rem; }
+    .card small { color: var(--muted); display: block; font-size: 0.75rem; }
+    .card strong { font-size: 1.6rem; }
+    .card em { font-style: normal; font-size: 0.72rem; color: var(--muted); display: block; }
+    .muted { color: var(--muted); }
+    .bar-row { display: grid; grid-template-columns: 150px 1fr 56px; gap: 0.6rem; align-items: center; font-size: 0.85rem; margin-bottom: 0.4rem; }
+    .bar-track { background: #090612; border-radius: 6px; height: 12px; overflow: hidden; }
+    .bar-fill { background: linear-gradient(90deg, #7c3aed, #c084fc); height: 100%; }
+    .bar-row .num { text-align: right; color: var(--muted); }
+    .days { display: flex; align-items: flex-end; gap: 3px; height: 130px; }
+    .day { flex: 1; min-width: 3px; background: linear-gradient(to top, #7c3aed, #c084fc); border-radius: 3px 3px 0 0; position: relative; }
+    .axis { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-top: 0.3rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid rgba(192,132,252,0.12); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+    td.notes { min-width: 200px; max-width: 320px; white-space: pre-wrap; word-break: break-word; }
+    .tag { display: inline-block; border-radius: 999px; padding: 0.05rem 0.55rem; font-size: 0.72rem; border: 1px solid var(--line); }
+    .tag.new { color: var(--good); } .tag.back { color: var(--accent); }
+    .login { max-width: 360px; margin: 18vh auto 0; }
+    .login input { width: 100%; margin: 0.75rem 0; }
+    .err { color: var(--bad); font-size: 0.85rem; min-height: 1.2em; }
+    .hidden { display: none; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section id="login" class="panel login">
+      <h1>Hazard Admin</h1>
+      <input id="pw" type="password" placeholder="Password" autocomplete="current-password" />
+      <button id="loginBtn" class="btn primary" type="button">Log in</button>
+      <p id="loginErr" class="err"></p>
+    </section>
+
+    <section id="app" class="hidden">
+      <div class="top">
+        <div>
+          <h1>Hazard Admin</h1>
+          <p class="muted" id="updated"></p>
+        </div>
+        <div class="tools">
+          <select id="range">
+            <option value="1">Last 24 hours</option>
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+            <option value="365">Last year</option>
+          </select>
+          <button id="refreshBtn" class="btn" type="button">Refresh</button>
+          <button id="logoutBtn" class="btn" type="button">Log out</button>
+        </div>
+      </div>
+
+      <div id="cards" class="cards"></div>
+
+      <div class="panel">
+        <h2>Visitors per day</h2>
+        <div id="daily" class="days"></div>
+        <div id="dailyAxis" class="axis"></div>
+      </div>
+
+      <div class="grid">
+        <div class="panel">
+          <h2>How far people got <span class="muted">(sessions)</span></h2>
+          <div id="reach"></div>
+        </div>
+        <div class="panel">
+          <h2>Where they stopped <span class="muted">(last place on screen)</span></h2>
+          <div id="stopped"></div>
+        </div>
+        <div class="panel">
+          <h2>What they did</h2>
+          <div id="events"></div>
+        </div>
+        <div class="panel">
+          <h2>Countries <span class="muted">(visitors)</span></h2>
+          <div id="countries"></div>
+        </div>
+        <div class="panel">
+          <h2>Devices</h2>
+          <div id="devices"></div>
+        </div>
+        <div class="panel">
+          <h2>Where they came from</h2>
+          <div id="referrers"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Tickets <span id="ticketCount" class="muted"></span></h2>
+        <div class="table-wrap"><table id="tickets"></table></div>
+      </div>
+
+      <div class="panel">
+        <h2>Recent visits</h2>
+        <div class="table-wrap"><table id="recent"></table></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const SECTION = { top: "Top of page (logo)", catalog: "Releases / Spotify player", about: "About Me", socials: "Social links (bottom)" };
+    const EVENT = {
+      open_booking: "Opened the Book form", open_business: "Opened Wanna do business?",
+      booking_sent: "Sent a booking ticket", business_sent: "Sent a business request",
+      click_tiktok: "Clicked TikTok", click_instagram: "Clicked Instagram", click_youtube: "Clicked YouTube",
+      click_spotify: "Clicked Spotify", click_soundcloud: "Clicked SoundCloud",
+      spotify_player: "Used the Spotify player",
+      tab_releases: "Tab: Releases", tab_future_projects: "Tab: Future Projects", tab_upcoming_events: "Tab: Upcoming Events"
+    };
+    const STATUSES = ["open", "confirmed", "done", "rejected"];
+    const tz = -new Date().getTimezoneOffset();
+    let pw = sessionStorage.getItem("hz_admin") || "";
+    let timer = null;
+    let regionNames = null;
+    try { regionNames = new Intl.DisplayNames(["en"], { type: "region" }); } catch (_) {}
+
+    const country = (c) => { if (!c || c === "??") return "Unknown"; try { return regionNames ? regionNames.of(c) : c; } catch (_) { return c; } };
+    const fmtSecs = (s) => { s = Math.round(s || 0); return s < 60 ? s + "s" : Math.floor(s / 60) + "m " + (s % 60) + "s"; };
+    const fmtTime = (iso) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
+    async function api(path, opts = {}) {
+      const r = await fetch(path, Object.assign({}, opts, { headers: Object.assign({ Authorization: "Bearer " + pw }, opts.headers || {}) }));
+      if (r.status === 401) { logout("Wrong password."); throw new Error("401"); }
+      return r.json();
+    }
+
+    function logout(msg) {
+      pw = ""; sessionStorage.removeItem("hz_admin"); clearInterval(timer);
+      $("#app").classList.add("hidden"); $("#login").classList.remove("hidden");
+      $("#loginErr").textContent = msg || "";
+    }
+
+    function bars(el, rows, labelOf, valueOf, total) {
+      const max = Math.max(1, ...rows.map(valueOf));
+      el.innerHTML = rows.length ? rows.map((r) => {
+        const v = valueOf(r);
+        const pct = total ? Math.round((v / total) * 100) : null;
+        return `<div class="bar-row"><span>${esc(labelOf(r))}</span><div class="bar-track"><div class="bar-fill" style="width:${(v / max) * 100}%"></div></div><span class="num">${v}${pct !== null ? " · " + pct + "%" : ""}</span></div>`;
+      }).join("") : '<p class="muted">No data yet.</p>';
+    }
+
+    async function load() {
+      const days = $("#range").value;
+      const [s, t] = await Promise.all([
+        api(`/api/admin?view=stats&days=${days}&tz=${tz}`),
+        api("/api/admin?view=tickets")
+      ]);
+      const x = s.totals;
+      const returning = Math.max(0, x.visitors - x.new_visitors);
+      $("#cards").innerHTML = [
+        ["Online now", x.online, "last 2 minutes"],
+        ["Visitors today", x.today, "unique people"],
+        ["Visitors", x.visitors, `${x.sessions} visits in this period`],
+        ["New vs returning", `${x.new_visitors} / ${returning}`, "first time / came back"],
+        ["Avg time on site", fmtSecs(x.avg_secs), "active time"],
+        ["Left quickly", x.quick || 0, "barely scrolled, under 10s"],
+        ["All-time visitors", x.all_time_visitors, `${x.all_time_sessions} visits total`],
+        ["Open tickets", x.open_tickets, "waiting for you"]
+      ].map(([a, b, c]) => `<div class="card"><small>${a}</small><strong>${esc(b)}</strong><em>${esc(c)}</em></div>`).join("");
+
+      const maxDay = Math.max(1, ...s.daily.map((d) => d.visitors));
+      $("#daily").innerHTML = s.daily.length ? s.daily.map((d) => `<div class="day" style="height:${Math.max(3, (d.visitors / maxDay) * 100)}%" title="${esc(d.d)}: ${d.visitors} visitors, ${d.sessions} visits"></div>`).join("") : '<p class="muted">No data yet.</p>';
+      $("#dailyAxis").innerHTML = s.daily.length ? `<span>${esc(s.daily[0].d)}</span><span>peak ${maxDay} visitors/day</span><span>${esc(s.daily[s.daily.length - 1].d)}</span>` : "";
+
+      const r = s.reach;
+      bars($("#reach"), [
+        ["Opened the site", r.saw_top], ["Saw Releases / player", r.saw_catalog],
+        ["Saw About Me", r.saw_about], ["Reached social links", r.saw_socials]
+      ], (a) => a[0], (a) => a[1], r.saw_top);
+
+      bars($("#stopped"), SECTIONS_ORDER().map((k) => [k, (s.stopped.find((z) => z.s === k) || {}).c || 0]),
+        (a) => SECTION[a[0]], (a) => a[1], r.saw_top);
+
+      bars($("#events"), s.events, (e) => EVENT[e.name] || e.name, (e) => e.c, 0);
+      bars($("#countries"), s.countries, (c) => country(c.country), (c) => c.c, x.visitors);
+      bars($("#devices"), s.devices, (d) => d.device, (d) => d.c, x.sessions);
+      bars($("#referrers"), s.referrers, (z) => z.r, (z) => z.c, x.sessions);
+
+      renderTickets(t.tickets);
+      renderRecent(s.recent);
+      $("#updated").textContent = "Updated " + new Date().toLocaleTimeString() + " · times shown in your local time";
+    }
+
+    function SECTIONS_ORDER() { return ["top", "catalog", "about", "socials"]; }
+
+    function renderTickets(list) {
+      $("#ticketCount").textContent = `(${list.length})`;
+      if (!list.length) { $("#tickets").innerHTML = '<tr><td class="muted">No tickets yet.</td></tr>'; return; }
+      $("#tickets").innerHTML = `<tr><th>Ticket</th><th>Received</th><th>Name</th><th>Contact</th><th>What</th><th>Budget</th><th>Notes</th><th>Status</th></tr>` +
+        list.map((t) => {
+          const isMail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t.contact);
+          const handle = t.contact.replace(/^@/, "");
+          const contact = isMail ? `<a href="mailto:${esc(t.contact)}">${esc(t.contact)}</a>`
+            : /^[A-Za-z0-9._]+$/.test(handle) ? `<a href="https://instagram.com/${esc(handle)}" target="_blank" rel="noopener">${esc(t.contact)}</a>` : esc(t.contact);
+          const what = t.kind === "business" ? esc(t.service) : `${esc(t.role)} · ${esc(t.service)}${t.target_date ? "<br>" + esc(t.target_date) : ""}`;
+          const budget = t.budget ? `${esc(t.budget)} ${esc(t.currency)}` : t.kind === "business" ? "Free" : "Open";
+          const opts = STATUSES.map((s) => `<option value="${s}"${s === t.status ? " selected" : ""}>${s}</option>`).join("");
+          return `<tr><td><strong>#${esc(t.id)}</strong>${t.emailed ? "" : '<br><span class="muted">email not sent</span>'}</td><td>${esc(fmtTime(t.created_at))}</td><td>${esc(t.name)}</td><td>${contact}</td><td>${what}</td><td>${budget}</td><td class="notes">${esc(t.notes || "")}</td><td><select data-id="${esc(t.id)}">${opts}</select></td></tr>`;
+        }).join("");
+    }
+
+    function renderRecent(list) {
+      if (!list.length) { $("#recent").innerHTML = '<tr><td class="muted">No visits yet.</td></tr>'; return; }
+      $("#recent").innerHTML = `<tr><th>When</th><th>Visitor</th><th>Country</th><th>Device</th><th>Came from</th><th>Time</th><th>Scrolled</th><th>Stopped at</th><th>Did</th></tr>` +
+        list.map((v) => {
+          const evs = (v.ev || "").split(", ").filter(Boolean).map((e) => EVENT[e] || e).join(", ");
+          const tag = v.visits > 1 ? `<span class="tag back">returning · ${v.visits} visits</span>` : '<span class="tag new">new</span>';
+          return `<tr><td>${esc(fmtTime(v.last_seen))}</td><td>${tag}<br><span class="muted">V-${esc(v.vid.slice(0, 6))}</span></td><td>${esc(country(v.country))}</td><td>${esc(v.device)}</td><td>${esc(v.referrer || "direct")}</td><td>${fmtSecs(v.active_secs)}</td><td>${v.max_scroll}%</td><td>${esc(SECTION[v.last_section] || v.last_section || "")}</td><td>${esc(evs)}</td></tr>`;
+        }).join("");
+    }
+
+    $("#tickets").addEventListener("change", async (e) => {
+      const sel = e.target.closest("select[data-id]");
+      if (!sel) return;
+      await api("/api/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: sel.dataset.id, status: sel.value }) });
+      load();
+    });
+
+    async function start() {
+      $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
+      try { await load(); } catch (_) { return; }
+      clearInterval(timer);
+      timer = setInterval(() => load().catch(() => {}), 30000);
+    }
+
+    $("#loginBtn").addEventListener("click", () => {
+      pw = $("#pw").value; if (!pw) return;
+      sessionStorage.setItem("hz_admin", pw); $("#loginErr").textContent = ""; start();
+    });
+    $("#pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#loginBtn").click(); });
+    $("#refreshBtn").addEventListener("click", () => load().catch(() => {}));
+    $("#range").addEventListener("change", () => load().catch(() => {}));
+    $("#logoutBtn").addEventListener("click", () => logout(""));
+    if (pw) start();
+  </script>
+</body>
+</html>

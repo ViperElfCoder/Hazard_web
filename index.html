@@ -17,12 +17,15 @@
       "@type": "Person",
       "name": "Hazard",
       "jobTitle": "Music Producer",
+      "email": "mailto:haazard.official@gmail.com",
       "image": "https://pages.dev",
       "url": "https://pages.dev",
       "sameAs": [
-        "https://spotify.com",
-        "https://youtube.com",
-        "https://tiktok.com"
+        "https://open.spotify.com/artist/193GclZwR4SuDMTuKiZdjp",
+        "https://tiktok.com/@hiitshazard",
+        "https://instagram.com/hiitshazard",
+        "https://www.youtube.com/@Hazarditsme",
+        "https://soundcloud.com/user-558784594"
       ]
     }
   </script>
@@ -37,7 +40,12 @@
       --accent: #c084fc;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      overflow-x: hidden;
+    }
     body {
+      position: relative;
       font-family: Inter, system-ui, -apple-system, sans-serif;
       background:
         radial-gradient(60rem 32rem at 50% 24rem, var(--glow), transparent 70%),
@@ -45,61 +53,83 @@
       color: var(--text);
       line-height: 1.5;
       padding: 1.5rem 1rem 4rem;
+      min-height: 100vh;
     }
-    .wrap { max-width: 980px; margin: 0 auto; }
+    .bg-stage {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .hero-bg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 0%;
+      transform-origin: center center;
+      opacity: 0.3;
+    }
+    .wrap {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+    }
     nav {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 1rem; margin-bottom: 3.25rem;
+      position: relative;
+      z-index: 3;
+      display: flex; align-items: center; justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 0.65rem; margin-bottom: 1rem;
     }
-    .brand {
-      display: inline-flex; align-items: center; gap: 0.55rem;
-      font-weight: 700; letter-spacing: 0.08em;
-    }
-    .nav-logo {
-      width: 34px; height: 24px; object-fit: cover;
-      object-position: center 62%;
-      mix-blend-mode: screen;
-      filter: drop-shadow(0 0 8px rgba(192, 132, 252, 0.75));
+    header {
+      position: relative;
+      text-align: center;
+      margin-bottom: 3rem;
     }
     .hero-logo {
       display: block;
+      position: relative;
+      z-index: 1;
+      top: -120px;
+      left: 0px;
       width: min(260px, 68vw);
-      height: 112px;
-      margin: 0 auto 1.25rem;
+      height: 150px;
+      margin: 0 auto 2rem;
       object-fit: cover;
       object-position: center 66%;
+      transform: scale(4.95);
       mix-blend-mode: screen;
-      filter: drop-shadow(0 0 22px rgba(192, 132, 252, 0.85));
-    }
-    .pill-links {
-      display: flex; gap: 1.25rem; padding: 0.55rem 1.25rem;
-      border: 1px solid var(--line); border-radius: 999px;
-      background: rgba(17, 12, 31, 0.75);
+      pointer-events: none;
+      filter: brightness(0.75) drop-shadow(0 0 14px rgba(192, 132, 252, 0.45));
     }
     a { color: var(--text); text-decoration: none; font-size: 0.9rem; }
-    .pill-links a { color: var(--muted); }
-    .pill-links a:hover { color: var(--text); }
     .btn {
       display: inline-block; padding: 0.65rem 1.35rem; border-radius: 999px;
       background: var(--text); color: var(--bg); font-weight: 600;
-      border: 0; cursor: pointer; font-size: 0.9rem;
+      border: 0; cursor: pointer; font-size: 0.9rem; font-family: inherit;
     }
     .btn.ghost {
       background: rgba(192, 132, 252, 0.14); color: var(--text);
       border: 1px solid var(--line);
     }
-    header { text-align: center; margin-bottom: 3rem; }
     h1 {
+      position: relative;
+      z-index: 2;
       font-size: clamp(2.4rem, 6vw, 4.1rem);
       line-height: 1.06; letter-spacing: -0.03em; margin-bottom: 1rem;
     }
-    header p { color: var(--muted); max-width: 34rem; margin: 0 auto 1.6rem; }
     .dashboard {
+      position: relative;
+      z-index: 2;
       display: grid; grid-template-columns: 200px 1fr;
-      background: rgba(17, 12, 31, 0.9);
+      background: rgba(17, 12, 31, 0.86);
       border: 1px solid var(--line); border-radius: 18px;
       box-shadow: 0 24px 80px rgba(88, 28, 135, 0.45);
-      overflow: hidden; margin-bottom: 3.5rem;
+      overflow: hidden; margin-bottom: 2.5rem;
     }
     aside {
       padding: 1.25rem; border-right: 1px solid var(--line);
@@ -110,128 +140,660 @@
     .tab {
       text-align: left; background: transparent; color: var(--muted);
       border: 0; padding: 0.55rem 0.75rem; border-radius: 10px; cursor: pointer;
+      font: inherit; font-size: 0.9rem;
     }
     .tab.active, .tab:hover { background: rgba(192, 132, 252, 0.16); color: var(--text); }
     main { padding: 1.25rem; }
-    .topbar { display: flex; gap: 0.75rem; margin-bottom: 1rem; }
-    .topbar input {
-      flex: 1; background: #090612; color: var(--text);
-      border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.85rem;
+    .about-panel {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1fr 240px;
+      gap: 1.5rem;
+      align-items: center;
+      background: rgba(17, 12, 31, 0.86);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 1.5rem;
+      margin-bottom: 2.5rem;
     }
-    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
-    .card {
-      background: #0b0716; border: 1px solid var(--line);
-      border-radius: 12px; padding: 0.9rem 1rem;
+    .about-copy h2 {
+      margin-bottom: 0.6rem;
+      font-size: 1.45rem;
     }
-    .card small { color: var(--muted); display: block; }
-    .card strong { font-size: 1.45rem; }
+    .about-copy p {
+      color: var(--muted);
+    }
+    .about-photo {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      border: 1px dashed rgba(192, 132, 252, 0.38);
+      background: #090612;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 0.5rem;
+    }
+    .about-photo.has-photo {
+      padding: 0;
+      border-style: solid;
+      border-color: var(--line);
+    }
+    .about-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo-nav {
+      position: absolute;
+      inset: auto 0.5rem 0.5rem 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem;
+      pointer-events: none;
+    }
+    .photo-nav button {
+      pointer-events: auto;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(9, 6, 18, 0.78);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+    .photo-badge {
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      background: rgba(9, 6, 18, 0.78);
+      border: 1px solid var(--line);
+      font-size: 0.75rem;
+      color: var(--text);
+    }
     .track {
       display: flex; align-items: center; justify-content: space-between;
-      gap: 0.75rem; padding: 0.7rem 0.85rem;
+      gap: 0.75rem; padding: 0.65rem 0.75rem;
       border-bottom: 1px solid rgba(192, 132, 252, 0.12);
     }
+    .track-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+    .track-art {
+      width: 42px;
+      height: 42px;
+      border-radius: 8px;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid var(--line);
+    }
+    .track-art-ph {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #2a1650, #090612);
+      color: var(--accent);
+      font-size: 1.1rem;
+    }
     .track small { color: var(--muted); display: block; }
-    audio { width: 100%; margin-top: 1rem; }
-    .bento { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+    .track-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+    .spotify-embed-wrap {
+      margin-top: 0;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .spotify-embed-wrap iframe {
+      display: block;
+      width: 100%;
+      height: 352px;
+      border: 0;
+    }
+    .social-row {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+    }
+    .social-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      background: rgba(11, 7, 22, 0.88);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.45rem 0.75rem;
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.8rem;
+      line-height: 1.2;
+    }
+    a.social-link:hover {
+      background: rgba(192, 132, 252, 0.14);
+      border-color: rgba(192, 132, 252, 0.45);
+    }
+    .social-email-card {
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+    }
+    .social-email-text {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 0.78rem;
+      white-space: nowrap;
+      user-select: all;
+      -webkit-user-select: all;
+    }
+    .social-link img,
+    .social-mail {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      object-fit: contain;
+      flex-shrink: 0;
+      background: #090612;
+      padding: 1px;
+    }
+    .social-mail {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--line);
+      color: var(--accent);
+      font-size: 0.75rem;
+    }
+
+    /* Booking & Business Ticket Modals */
+    .ticket-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(4, 2, 10, 0.78);
+      backdrop-filter: blur(8px);
+    }
+    .ticket-backdrop.open { display: flex; }
+    .ticket-stub {
+      width: 100%;
+      max-width: 480px;
+      background: #110c1f;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 28px 90px rgba(88, 28, 135, 0.55);
+      overflow: hidden;
+    }
+    .ticket-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.25rem;
+      border-bottom: 1.5px dashed rgba(192, 132, 252, 0.32);
+      background: rgba(139, 92, 246, 0.12);
+    }
+    .ticket-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+    }
+    .ticket-body { padding: 1.25rem; display: grid; gap: 0.85rem; }
+    .ticket-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .ticket-field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+    }
+    .ticket-field input,
+    .ticket-field select,
+    .ticket-field textarea {
+      width: 100%;
+      background: #090612;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.55rem 0.75rem;
+      font: inherit;
+      font-size: 0.9rem;
+    }
+    .ticket-field textarea { min-height: 76px; resize: vertical; }
+    .ticket-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.25rem; }
+    .ticket-summary {
+      background: #090612;
+      border: 1px dashed rgba(192, 132, 252, 0.35);
+      border-radius: 12px;
+      padding: 0.95rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      color: var(--text);
+    }
+    .ticket-note { font-size: 0.8rem; color: var(--muted); }
+    .hidden { display: none; }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+    .ticket-error { color: #fca5a5; }
+
+    /* ===== MOBILE ONLY (desktop is not affected) ===== */
     @media (max-width: 720px) {
+      .bg-stage {
+        bottom: auto;
+        height: 560px; /* how far down the background reaches */
+        -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent 100%);
+        mask-image: linear-gradient(to bottom, #000 35%, transparent 100%);
+      }
+      .hero-bg {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 28% top; /* lower % = hand moves right, higher % = hand moves left */
+        opacity: 0.6; /* mobile bg opacity: lower = dimmer, higher = brighter */
+        transform: none !important;
+      }
+      .hero-logo {
+        filter: brightness(0.60) drop-shadow(0 0 0px rgba(192, 132, 252, 0.45)); /* lower = darker logo */
+      }
       .dashboard { grid-template-columns: 1fr; }
       aside { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
-      .pill-links { display: none; }
+      .about-panel { grid-template-columns: 1fr; }
+      .about-photo { max-width: 260px; margin: 0 auto; }
+      .ticket-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
+  <div class="bg-stage" aria-hidden="true">
+    <img class="hero-bg" src="images/bg.png?v=9" alt="" />
+  </div>
   <div class="wrap">
     <nav aria-label="Primary">
-      <a class="brand" href="#top">
-        <img class="nav-logo" src="images/hazard-logo.png" alt="Hazard emblem" />
-        <span>HAZARD</span>
-      </a>
-      <div class="pill-links">
-        <a href="#catalog">Beats</a>
-        <a href="#services">Services</a>
-        <a href="#credits">Credits</a>
-      </div>
-      <a class="btn ghost" href="#contact">Book</a>
+      <button id="openBizBtn" class="btn ghost" type="button">Wanna do business?</button>
+      <button id="openTicketBtn" class="btn ghost" type="button">Book</button>
     </nav>
 
     <header id="top">
       <img class="hero-logo" src="images/hazard-logo.png" alt="Hazard music producer logo" />
-      <h1>Hazard — Music Producer &amp; Beatmaker</h1>
-      <p>Dark trap, heavy rock-trap switches, and custom instrumentals built for vocalists and sync.</p>
-      <a class="btn" href="#catalog">Explore Catalog</a>
+      <h1>Hazard</h1>
     </header>
 
     <section id="catalog" class="dashboard" aria-label="Interactive beat catalog">
       <aside>
         <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
-        <button class="tab active" data-cat="all">All Tracks</button>
-        <button class="tab" data-cat="trap">Trap</button>
-        <button class="tab" data-cat="rock-trap">Rock-Trap</button>
-        <button class="tab" data-cat="release">Releases</button>
+        <button class="tab active" type="button" data-cat="releases">Releases</button>
+        <button class="tab" type="button" data-cat="future-projects">Future Projects</button>
+        <button class="tab" type="button" data-cat="upcoming-events">Upcoming Events</button>
       </aside>
       <main>
-        <div class="topbar">
-          <input id="search" type="search" placeholder="Search title, BPM, key, or mood..." aria-label="Search tracks" />
-        </div>
-        <div class="stats">
-          <div class="card"><small>Selected BPM</small><strong id="stat-bpm">142</strong></div>
-          <div class="card"><small>Musical Key</small><strong id="stat-key">F# Minor</strong></div>
-        </div>
         <div id="list"></div>
-        <audio id="player" controls preload="none"></audio>
+        <div id="spotifyEmbed" class="spotify-embed-wrap hidden"></div>
       </main>
     </section>
 
-    <section id="services" class="bento">
-      <article class="card">
-        <h2>Custom Production</h2>
-        <p>Original instrumentals arranged around your vocal range, tempo, and beat switches.</p>
-      </article>
-      <article class="card">
-        <h2>Mix &amp; Master</h2>
-        <p>Punchy low end and streaming-ready loudness for Spotify, Apple Music, and Anghami.</p>
-      </article>
-      <article class="card" id="credits">
-        <h2>Catalog &amp; Credits</h2>
-        <p>Released tracks including Takser 3ezam, Sebha Twl3, Nemshy Men Hena, Mabt7sesh, and Nsyan.</p>
-      </article>
+    <section id="about" class="about-panel" aria-label="About Hazard">
+      <div class="about-copy">
+        <h2>About Me</h2>
+<p>Hazard is the stage name of music producer Kareem Hany, an Egyptian artist born in Mansoura in 2001. He started making music in 2016, beginning with EDM as his first genre.
+
+When he saw the new wave blowing up in Egypt, he switched things up went for that eastern vibe with just a touch of western flavor, something totally different from what everyone's used to.
+
+His tracks are all about hitting you with a certain mood, pulling you into deep feelings and letting you really live those emotions.
+
+Making different music عن بقيه الخلق.</p>
+      </div>
+      <div id="aboutPhotoBox" class="about-photo">Loading...</div>
+    </section>
+
+    <section id="socials" class="social-row" aria-label="Social links">
+      <a class="social-link" href="https://tiktok.com/@hiitshazard" target="_blank" rel="noopener noreferrer">
+        <img src="images/tiktok.png" alt="TikTok logo" />
+        <span>TikTok</span>
+      </a>
+      <a class="social-link" href="https://instagram.com/hiitshazard" target="_blank" rel="noopener noreferrer">
+        <img src="images/instagram.png" alt="Instagram logo" />
+        <span>Instagram</span>
+      </a>
+      <a class="social-link" href="https://www.youtube.com/@Hazarditsme" target="_blank" rel="noopener noreferrer">
+        <img src="images/youtube.png" alt="YouTube logo" />
+        <span>YouTube</span>
+      </a>
+      <a class="social-link" href="https://open.spotify.com/artist/193GclZwR4SuDMTuKiZdjp" target="_blank" rel="noopener noreferrer">
+        <img src="images/spotify.png" alt="Spotify logo" />
+        <span>Spotify</span>
+      </a>
+      <a class="social-link" href="https://soundcloud.com/user-558784594" target="_blank" rel="noopener noreferrer">
+        <img src="images/soundcloud.png" alt="SoundCloud logo" />
+        <span>SoundCloud</span>
+      </a>
+      <div class="social-link social-email-card">
+        <span class="social-mail" aria-hidden="true">@</span>
+        <span>Email</span>
+        <span class="social-email-text">haazard.official@gmail.com</span>
+      </div>
     </section>
   </div>
 
+  <!-- Booking Ticket Modal -->
+  <div id="ticketModal" class="ticket-backdrop" role="dialog" aria-modal="true" aria-labelledby="ticketTitle">
+    <div class="ticket-stub">
+      <div class="ticket-head">
+        <div>
+          <strong id="ticketTitle">Booking Ticket</strong>
+          <div id="ticketCode" class="ticket-code">TICKET #HZD-0000</div>
+        </div>
+        <button id="closeTicketBtn" class="btn ghost" type="button" aria-label="Close booking ticket">Close</button>
+      </div>
+
+      <form id="ticketForm" class="ticket-body">
+        <input id="tkWebsite" class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <div class="ticket-row">
+          <div class="ticket-field">
+            <label for="tkRole">Booking As</label>
+            <select id="tkRole">
+              <option value="Artist">Artist</option>
+              <option value="Venue">Venue</option>
+              <option value="Organizer">Organizer</option>
+            </select>
+          </div>
+          <div class="ticket-field">
+            <label id="tkNameLabel" for="tkName">Artist / Venue / Organizer</label>
+            <input id="tkName" type="text" required placeholder="Name" />
+          </div>
+        </div>
+        <div class="ticket-field">
+          <label for="tkContact">Email or Instagram</label>
+          <input id="tkContact" type="text" required placeholder="@handle or email" />
+        </div>
+        <div class="ticket-row">
+          <div class="ticket-field">
+            <label for="tkService">Service</label>
+            <select id="tkService">
+              <option value="Beat License">Beat License</option>
+              <option value="Party">Party</option>
+              <option value="Event">Event</option>
+              <option value="Live Set">Live Set</option>
+            </select>
+          </div>
+          <div class="ticket-field">
+            <label for="tkDate">Target Date</label>
+            <input id="tkDate" type="date" />
+          </div>
+        </div>
+        <div class="ticket-row">
+          <div class="ticket-field">
+            <label for="tkBudget">Budget</label>
+            <input id="tkBudget" type="number" min="0" placeholder="e.g. 1000" />
+          </div>
+          <div class="ticket-field">
+            <label for="tkCurrency">Currency</label>
+            <select id="tkCurrency">
+              <option value="EGP">EGP</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+        </div>
+        <div class="ticket-field">
+          <label for="tkNotes">Describe what you need me for</label>
+          <textarea id="tkNotes" placeholder="Describe what you need me for..."></textarea>
+        </div>
+        <p id="ticketError" class="ticket-note ticket-error hidden"></p>
+        <div class="ticket-actions">
+          <button class="btn" type="submit">Open Ticket</button>
+        </div>
+      </form>
+
+      <div id="ticketReceipt" class="ticket-body hidden">
+        <div id="ticketSummary" class="ticket-summary"></div>
+        <p id="ticketStatus" class="ticket-note">Ticket opened and saved in this browser. Copy it or send it by email to lock your slot.</p>
+        <div class="ticket-actions">
+          <button id="copyTicketBtn" class="btn" type="button">Copy Ticket</button>
+          <a id="emailTicketLink" class="btn ghost" href="#">Send by Email</a>
+          <button id="newTicketBtn" class="btn ghost" type="button">New Ticket</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Business Modal (Beat Making & Featuring) -->
+  <div id="bizModal" class="ticket-backdrop" role="dialog" aria-modal="true" aria-labelledby="bizTitle">
+    <div class="ticket-stub">
+      <div class="ticket-head">
+        <div>
+          <strong id="bizTitle">Wanna do business?</strong>
+          <div id="bizCode" class="ticket-code">BUSINESS #BIZ-0000</div>
+        </div>
+        <button id="closeBizBtn" class="btn ghost" type="button" aria-label="Close business window">Close</button>
+      </div>
+
+      <form id="bizForm" class="ticket-body">
+        <input id="bizWebsite" class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <div class="ticket-row">
+          <div class="ticket-field">
+            <label for="bizName">Name</label>
+            <input id="bizName" type="text" required placeholder="Name" />
+          </div>
+          <div class="ticket-field">
+            <label for="bizContact">Email or Instagram</label>
+            <input id="bizContact" type="text" required placeholder="@handle or email" />
+          </div>
+        </div>
+        <div class="ticket-field">
+          <label for="bizType">Option</label>
+          <select id="bizType">
+            <option value="beat-dry">Beat Making — Without Mix &amp; Master (Min 500)</option>
+            <option value="beat-mix">Beat Making — With Mix &amp; Master (Min 1000)</option>
+            <option value="featuring">Featuring (Free)</option>
+          </select>
+        </div>
+        <div id="bizBudgetRow" class="ticket-row">
+          <div class="ticket-field">
+            <label id="bizBudgetLabel" for="bizBudget">Budget (Min 500)</label>
+            <input id="bizBudget" type="number" min="500" value="500" required />
+          </div>
+          <div class="ticket-field">
+            <label for="bizCurrency">Currency</label>
+            <select id="bizCurrency">
+              <option value="EGP">EGP</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+        </div>
+        <p id="bizFreeNote" class="ticket-note hidden">Featuring is free — no budget needed.</p>
+        <div class="ticket-field">
+          <label for="bizNotes">Describe what you need me for</label>
+          <textarea id="bizNotes" placeholder="Describe what you need me for..."></textarea>
+        </div>
+        <p id="bizError" class="ticket-note ticket-error hidden"></p>
+        <div class="ticket-actions">
+          <button class="btn" type="submit">Send Request</button>
+        </div>
+      </form>
+
+      <div id="bizReceipt" class="ticket-body hidden">
+        <div id="bizSummary" class="ticket-summary"></div>
+        <p id="bizStatus" class="ticket-note">Request saved in this browser. Copy it or send it by email.</p>
+        <div class="ticket-actions">
+          <button id="copyBizBtn" class="btn" type="button">Copy Request</button>
+          <a id="emailBizLink" class="btn ghost" href="#">Send by Email</a>
+          <button id="newBizBtn" class="btn ghost" type="button">New Request</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
+    const bookingEmail = "haazard.official@gmail.com";
+    const spotifyArtistId = "193GclZwR4SuDMTuKiZdjp";
+    const spotifyArtistUrl = `https://open.spotify.com/artist/${spotifyArtistId}`;
+
+    const bgSettings = {
+      x: 5,
+      y: -10,
+      scale: 1.2
+    };
+
+    const heroBg = document.querySelector(".hero-bg");
+    if (heroBg) {
+      const minScale = 1 + (Math.max(Math.abs(bgSettings.x), Math.abs(bgSettings.y)) * 2) / 100;
+      const safeScale = Math.max(bgSettings.scale, minScale);
+      heroBg.style.transform = `translate(${bgSettings.x}%, ${bgSettings.y}%) scale(${safeScale})`;
+    }
+
+    // Numbered photos loader + auto-slide inside me/ (me/1.png, me/2.png, ...)
+    (function loadMePhotos() {
+      const box = document.getElementById("aboutPhotoBox");
+      if (!box) return;
+      const exts = ["png", "jpg", "jpeg", "webp"];
+      const maxNumber = 20;
+      const slideMs = 20000; // time between photos in milliseconds (20000 = 20 seconds)
+      const found = [];
+      let currentIdx = 0;
+      let slideTimer = null;
+
+      function tryLoad(url) {
+        return new Promise((resolve) => {
+          const probe = new Image();
+          probe.onload = () => resolve(url);
+          probe.onerror = () => resolve(null);
+          probe.src = url;
+        });
+      }
+
+      async function findPhotoForNumber(num) {
+        for (const ext of exts) {
+          const hit = await tryLoad(`me/${num}.${ext}`);
+          if (hit) return { num, src: hit };
+        }
+        return null;
+      }
+
+      function startAutoSlide() {
+        if (slideTimer) clearInterval(slideTimer);
+        if (found.length > 1) {
+          slideTimer = setInterval(() => {
+            currentIdx = (currentIdx + 1) % found.length;
+            renderPhoto();
+          }, slideMs);
+        }
+      }
+
+      function renderPhoto() {
+        if (!found.length) return;
+        const item = found[currentIdx];
+        box.classList.add("has-photo");
+        box.innerHTML = `<img src="${item.src}" alt="Hazard photo ${item.num}" />`;
+        if (found.length > 1) {
+          const nav = document.createElement("div");
+          nav.className = "photo-nav";
+          nav.innerHTML = `
+            <button type="button" data-dir="-1" aria-label="Previous photo">&lsaquo;</button>
+            <span class="photo-badge">${item.num} / ${found.length}</span>
+            <button type="button" data-dir="1" aria-label="Next photo">&rsaquo;</button>
+          `;
+          nav.addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-dir]");
+            if (!btn) return;
+            const step = Number(btn.dataset.dir);
+            currentIdx = (currentIdx + step + found.length) % found.length;
+            renderPhoto();
+            startAutoSlide();
+          });
+          box.appendChild(nav);
+        }
+      }
+
+      (async () => {
+        const checks = [];
+        for (let n = 1; n <= maxNumber; n++) {
+          checks.push(findPhotoForNumber(n));
+        }
+        const results = (await Promise.all(checks))
+          .filter(Boolean)
+          .sort((a, b) => a.num - b.num);
+        if (results.length) {
+          found.push(...results);
+          renderPhoto();
+          startAutoSlide();
+        }
+      })();
+    })();
+
+    // art: put the cover image path here, e.g. "images/covers/water-n-fire.png"
+    // Leave it empty ("") to show a simple music-note placeholder.
+    // spotifyId: put the Spotify track ID here to play that exact song (leave empty to show the artist player).
     const tracks = [
-      { title: "Takser 3ezam", cat: "rock-trap", bpm: 142, key: "F# Minor", mood: "aggressive trap rock drums", src: "audio/takser-3ezam.mp3" },
-      { title: "Sebha Twl3", cat: "release", bpm: 128, key: "C Minor", mood: "dark melodic arabic", src: "audio/sebha-twl3.mp3" },
-      { title: "Nemshy Men Hena", cat: "release", bpm: 118, key: "A Minor", mood: "moody late night", src: "audio/nemshy-men-hena.mp3" },
-      { title: "Mabt7sesh", cat: "trap", bpm: 136, key: "D Minor", mood: "hard 808 bounce", src: "audio/mabt7sesh.mp3" }
+      { title: "Water N Fire", cat: "releases", duration: "2:00", art: "", spotifyId: "" },
+      { title: "Ew3i Tghra2i Meni", cat: "releases", duration: "2:20", art: "", spotifyId: "" },
+      { title: "Nsyan", cat: "releases", duration: "2:48", art: "", spotifyId: "" },
+      { title: "11", cat: "releases", duration: "2:34", art: "", spotifyId: "" },
+      { title: "Mine", cat: "releases", duration: "3:20", art: "", spotifyId: "" }
     ];
 
-    let activeCat = "all";
+    let activeCat = "releases";
     const list = document.getElementById("list");
-    const search = document.getElementById("search");
-    const player = document.getElementById("player");
-    const statBpm = document.getElementById("stat-bpm");
-    const statKey = document.getElementById("stat-key");
+    const spotifyEmbed = document.getElementById("spotifyEmbed");
+
+    const emptyLabels = {
+      "releases": "No releases listed yet.",
+      "future-projects": "No future projects announced yet.",
+      "upcoming-events": "No upcoming events announced yet."
+    };
+
+    function playSpotify(trackId, title) {
+      const embedUrl = trackId
+        ? `https://open.spotify.com/embed/track/${encodeURIComponent(trackId)}?utm_source=generator&theme=0`
+        : `https://open.spotify.com/embed/artist/${spotifyArtistId}?utm_source=generator&theme=0`;
+      spotifyEmbed.classList.remove("hidden");
+      spotifyEmbed.innerHTML = `<iframe src="${embedUrl}" title="${title} on Spotify" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+    }
+
+    function artHtml(t) {
+      const placeholder = `<div class="track-art track-art-ph" aria-hidden="true">&#9835;</div>`;
+      if (!t.art) return placeholder;
+      return `<img class="track-art" src="${t.art}" alt="${t.title} cover" loading="lazy" onerror="this.outerHTML='<div class=&quot;track-art track-art-ph&quot; aria-hidden=&quot;true&quot;>&#9835;</div>'" />`;
+    }
 
     function render() {
-      const q = search.value.trim().toLowerCase();
-      const filtered = tracks.filter((t) => {
-        const inCat = activeCat === "all" || t.cat === activeCat;
-        const text = `${t.title} ${t.cat} ${t.bpm} ${t.key} ${t.mood}`.toLowerCase();
-        return inCat && text.includes(q);
-      });
+      const filtered = tracks.filter((t) => t.cat === activeCat);
+      if (filtered.length) {
+        playSpotify("", "Hazard");
+      } else {
+        spotifyEmbed.classList.add("hidden");
+        spotifyEmbed.innerHTML = "";
+      }
 
-      list.innerHTML = filtered.map((t) => `
-        <div class="track">
-          <div>
-            <strong>${t.title}</strong>
-            <small>${t.cat} • ${t.bpm} BPM • ${t.key}</small>
-          </div>
-          <button class="btn ghost" type="button" data-src="${t.src}" data-bpm="${t.bpm}" data-key="${t.key}">Play</button>
-        </div>
-      `).join("") || `<p style="color:#a79ec2;padding:0.75rem 0;">No matching tracks.</p>`;
+      // Track rows are hidden on purpose: the Spotify player below already lists the songs.
+      list.innerHTML = filtered.length
+        ? ""
+        : `<p style="color:#a79ec2;padding:0.75rem 0;">${emptyLabels[activeCat]}</p>`;
     }
+
+    list.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-spotify-id]");
+      if (!btn) return;
+      playSpotify(btn.dataset.spotifyId, btn.dataset.title);
+      spotifyEmbed.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
 
     document.querySelectorAll(".tab").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -242,17 +804,361 @@
       });
     });
 
-    list.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-src]");
-      if (!btn) return;
-      statBpm.textContent = btn.dataset.bpm;
-      statKey.textContent = btn.dataset.key;
-      player.src = btn.dataset.src;
-      player.play().catch(() => {});
+    render();
+
+    function makeCode(prefix) {
+      const num = Math.floor(1000 + Math.random() * 9000);
+      return `${prefix}-${num}`;
+    }
+
+    // Booking Ticket logic
+    const ticketModal = document.getElementById("ticketModal");
+    const openTicketBtn = document.getElementById("openTicketBtn");
+    const closeTicketBtn = document.getElementById("closeTicketBtn");
+    const ticketForm = document.getElementById("ticketForm");
+    const ticketReceipt = document.getElementById("ticketReceipt");
+    const ticketCode = document.getElementById("ticketCode");
+    const ticketSummary = document.getElementById("ticketSummary");
+    const ticketStatus = document.getElementById("ticketStatus");
+    const copyTicketBtn = document.getElementById("copyTicketBtn");
+    const emailTicketLink = document.getElementById("emailTicketLink");
+    const newTicketBtn = document.getElementById("newTicketBtn");
+    const tkRole = document.getElementById("tkRole");
+    const tkName = document.getElementById("tkName");
+
+    let currentTicketId = makeCode("HZD");
+
+    function formatTicketText(data) {
+      return [
+        `HAZARD BOOKING TICKET`,
+        `Ticket ID: #${data.id}`,
+        `Status: OPEN`,
+        `Type: ${data.role}`,
+        `Name / Place: ${data.name}`,
+        `Contact: ${data.contact}`,
+        `Service: ${data.service}`,
+        `Target Date: ${data.date || "Flexible"}`,
+        `Budget: ${data.budget ? `${data.budget} ${data.currency}` : "Open"}`,
+        `Notes: ${data.notes || "None"}`
+      ].join("\n");
+    }
+
+    function showReceipt(data) {
+      const text = formatTicketText(data);
+      ticketCode.textContent = `TICKET #${data.id}`;
+      ticketSummary.textContent = text;
+      emailTicketLink.href = `mailto:${bookingEmail}?subject=${encodeURIComponent(`Booking Ticket #${data.id} - ${data.role} (${data.service})`)}&body=${encodeURIComponent(text)}`;
+      ticketForm.classList.add("hidden");
+      ticketReceipt.classList.remove("hidden");
+    }
+
+    openTicketBtn.addEventListener("click", () => {
+      ticketCode.textContent = `TICKET #${currentTicketId}`;
+      ticketModal.classList.add("open");
     });
 
-    search.addEventListener("input", render);
-    render();
+    closeTicketBtn.addEventListener("click", () => {
+      ticketModal.classList.remove("open");
+    });
+
+    ticketModal.addEventListener("click", (e) => {
+      if (e.target === ticketModal) ticketModal.classList.remove("open");
+    });
+
+    // Sends a ticket to the server (which saves it and emails it to Hazard)
+    async function sendToServer(kind, payload) {
+      try {
+        const r = await fetch("/api/ticket", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.assign({ kind, vid: window.hzVid || "" }, payload))
+        });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.ok) return { ok: true, id: j.id };
+        if (r.status >= 400 && r.status < 500) return { ok: false, rejected: true, error: j.error || "Please check the form and try again." };
+        return { ok: false };
+      } catch (_) {
+        return { ok: false };
+      }
+    }
+
+    ticketForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const submitBtn = ticketForm.querySelector('button[type="submit"]');
+      const errorBox = document.getElementById("ticketError");
+      errorBox.classList.add("hidden");
+      const data = {
+        id: currentTicketId,
+        role: tkRole.value,
+        name: tkName.value.trim(),
+        contact: document.getElementById("tkContact").value.trim(),
+        service: document.getElementById("tkService").value,
+        date: document.getElementById("tkDate").value,
+        budget: document.getElementById("tkBudget").value.trim(),
+        currency: document.getElementById("tkCurrency").value,
+        notes: document.getElementById("tkNotes").value.trim(),
+        website: document.getElementById("tkWebsite").value
+      };
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Sending...";
+      const res = await sendToServer("booking", data);
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Open Ticket";
+      if (res.rejected) {
+        errorBox.textContent = res.error;
+        errorBox.classList.remove("hidden");
+        return;
+      }
+      if (res.ok) {
+        data.id = res.id;
+        ticketStatus.textContent = `Ticket #${res.id} was sent to Hazard. Keep this ID. You can also copy it or send it by email.`;
+        window.hzTrack && window.hzTrack("booking_sent");
+      } else {
+        ticketStatus.textContent = "We couldn't reach the server. Please press Send by Email below so your ticket gets to Hazard.";
+      }
+      delete data.website;
+      try {
+        localStorage.setItem("hazard_last_ticket", JSON.stringify(data));
+      } catch (_) {}
+      showReceipt(data);
+    });
+
+    copyTicketBtn.addEventListener("click", () => {
+      navigator.clipboard?.writeText(ticketSummary.textContent).then(() => {
+        ticketStatus.textContent = "Ticket copied to clipboard.";
+      }).catch(() => {
+        ticketStatus.textContent = "Select and copy the ticket box above.";
+      });
+    });
+
+    newTicketBtn.addEventListener("click", () => {
+      currentTicketId = makeCode("HZD");
+      ticketCode.textContent = `TICKET #${currentTicketId}`;
+      ticketForm.reset();
+      ticketReceipt.classList.add("hidden");
+      ticketForm.classList.remove("hidden");
+    });
+
+    // Wanna do business? modal logic
+    const bizModal = document.getElementById("bizModal");
+    const openBizBtn = document.getElementById("openBizBtn");
+    const closeBizBtn = document.getElementById("closeBizBtn");
+    const bizForm = document.getElementById("bizForm");
+    const bizReceipt = document.getElementById("bizReceipt");
+    const bizCode = document.getElementById("bizCode");
+    const bizType = document.getElementById("bizType");
+    const bizBudgetRow = document.getElementById("bizBudgetRow");
+    const bizBudgetLabel = document.getElementById("bizBudgetLabel");
+    const bizBudget = document.getElementById("bizBudget");
+    const bizCurrency = document.getElementById("bizCurrency");
+    const bizFreeNote = document.getElementById("bizFreeNote");
+    const bizSummary = document.getElementById("bizSummary");
+    const bizStatus = document.getElementById("bizStatus");
+    const copyBizBtn = document.getElementById("copyBizBtn");
+    const emailBizLink = document.getElementById("emailBizLink");
+    const newBizBtn = document.getElementById("newBizBtn");
+
+    const bizOptions = {
+      "beat-dry": { label: "Beat Making (Without Mix & Master)", min: 500 },
+      "beat-mix": { label: "Beat Making (With Mix & Master)", min: 1000 },
+      "featuring": { label: "Featuring", min: 0 }
+    };
+
+    let currentBizId = makeCode("BIZ");
+
+    function syncBizOption() {
+      const cfg = bizOptions[bizType.value] || bizOptions["beat-dry"];
+      if (bizType.value === "featuring") {
+        bizBudgetRow.classList.add("hidden");
+        bizBudget.required = false;
+        bizBudget.value = "";
+        bizFreeNote.classList.remove("hidden");
+      } else {
+        bizBudgetRow.classList.remove("hidden");
+        bizFreeNote.classList.add("hidden");
+        bizBudget.required = true;
+        bizBudget.min = String(cfg.min);
+        bizBudget.placeholder = `Min ${cfg.min}`;
+        bizBudgetLabel.textContent = `Budget (Min ${cfg.min})`;
+        if (!bizBudget.value || Number(bizBudget.value) < cfg.min) {
+          bizBudget.value = String(cfg.min);
+        }
+      }
+    }
+
+    bizType.addEventListener("change", syncBizOption);
+    syncBizOption();
+
+    openBizBtn.addEventListener("click", () => {
+      bizCode.textContent = `BUSINESS #${currentBizId}`;
+      bizModal.classList.add("open");
+    });
+
+    closeBizBtn.addEventListener("click", () => {
+      bizModal.classList.remove("open");
+    });
+
+    bizModal.addEventListener("click", (e) => {
+      if (e.target === bizModal) bizModal.classList.remove("open");
+    });
+
+    bizForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const submitBtn = bizForm.querySelector('button[type="submit"]');
+      const errorBox = document.getElementById("bizError");
+      errorBox.classList.add("hidden");
+      const cfg = bizOptions[bizType.value];
+      const isFree = bizType.value === "featuring";
+      const name = document.getElementById("bizName").value.trim();
+      const contact = document.getElementById("bizContact").value.trim();
+      const notes = document.getElementById("bizNotes").value.trim();
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Sending...";
+      const res = await sendToServer("business", {
+        name,
+        contact,
+        optionKey: bizType.value,
+        budget: isFree ? "" : bizBudget.value.trim(),
+        currency: bizCurrency.value,
+        notes,
+        website: document.getElementById("bizWebsite").value
+      });
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Send Request";
+      if (res.rejected) {
+        errorBox.textContent = res.error;
+        errorBox.classList.remove("hidden");
+        return;
+      }
+      const id = res.ok ? res.id : currentBizId;
+      if (res.ok) {
+        bizStatus.textContent = `Request #${id} was sent to Hazard. Keep this ID. You can also copy it or send it by email.`;
+        window.hzTrack && window.hzTrack("business_sent");
+      } else {
+        bizStatus.textContent = "We couldn't reach the server. Please press Send by Email below so your request gets to Hazard.";
+      }
+      const amount = isFree ? "Free" : `${bizBudget.value.trim()} ${bizCurrency.value}`;
+      const text = [
+        `HAZARD BUSINESS REQUEST`,
+        `Request ID: #${id}`,
+        `Name: ${name}`,
+        `Contact: ${contact}`,
+        `Option: ${cfg.label}`,
+        `Price / Budget: ${amount}`,
+        `Notes: ${notes || "None"}`
+      ].join("\n");
+      try {
+        localStorage.setItem("hazard_last_business", text);
+      } catch (_) {}
+      bizCode.textContent = `BUSINESS #${id}`;
+      bizSummary.textContent = text;
+      emailBizLink.href = `mailto:${bookingEmail}?subject=${encodeURIComponent(`Business #${id} - ${cfg.label}`)}&body=${encodeURIComponent(text)}`;
+      bizForm.classList.add("hidden");
+      bizReceipt.classList.remove("hidden");
+    });
+
+    copyBizBtn.addEventListener("click", () => {
+      navigator.clipboard?.writeText(bizSummary.textContent).then(() => {
+        bizStatus.textContent = "Request copied to clipboard.";
+      }).catch(() => {
+        bizStatus.textContent = "Select and copy the request box above.";
+      });
+    });
+
+    newBizBtn.addEventListener("click", () => {
+      currentBizId = makeCode("BIZ");
+      bizCode.textContent = `BUSINESS #${currentBizId}`;
+      bizForm.reset();
+      syncBizOption();
+      bizReceipt.classList.add("hidden");
+      bizForm.classList.remove("hidden");
+    });
+  </script>
+
+  <script>
+    // Anonymous visit tracking: no names and no IP addresses are stored.
+    (function () {
+      if (location.protocol === "file:") return;
+      const uid = () => (window.crypto && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+      function stored(storage, key) {
+        try {
+          let v = storage.getItem(key);
+          if (!v) { v = uid(); storage.setItem(key, v); }
+          return v;
+        } catch (_) { return uid(); }
+      }
+      const vid = stored(localStorage, "hz_vid");
+      const sid = stored(sessionStorage, "hz_sid");
+      window.hzVid = vid;
+
+      const ids = ["top", "catalog", "about", "socials"];
+      let maxScroll = 0, section = "top", furthest = 0, activeSecs = 0;
+
+      function measure() {
+        const vh = window.innerHeight;
+        const pct = Math.round(((window.scrollY + vh) / Math.max(document.documentElement.scrollHeight, 1)) * 100);
+        if (pct > maxScroll) maxScroll = Math.min(100, pct);
+        ids.forEach((id, i) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          const r = el.getBoundingClientRect();
+          if (r.top < vh * 0.9 && r.bottom > 0 && i > furthest) furthest = i;
+          if (r.top <= vh * 0.5 && r.bottom >= vh * 0.5) section = id;
+        });
+      }
+
+      function send(extra) {
+        measure();
+        const payload = JSON.stringify(Object.assign({
+          sid, vid,
+          scroll: maxScroll,
+          section,
+          furthest: ids[furthest],
+          secs: activeSecs,
+          ref: document.referrer || ""
+        }, extra || {}));
+        try {
+          if (navigator.sendBeacon && navigator.sendBeacon("/api/track", new Blob([payload], { type: "application/json" }))) return;
+        } catch (_) {}
+        fetch("/api/track", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, keepalive: true }).catch(() => {});
+      }
+
+      window.hzTrack = (name) => send({ ev: name });
+
+      let ticking = false;
+      window.addEventListener("scroll", () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => { measure(); ticking = false; });
+      }, { passive: true });
+
+      setInterval(() => { if (!document.hidden) activeSecs++; }, 1000);
+      setInterval(() => { if (!document.hidden) send(); }, 15000);
+      document.addEventListener("visibilitychange", () => { if (document.hidden) send(); });
+      window.addEventListener("pagehide", () => send());
+
+      document.addEventListener("click", (e) => {
+        const link = e.target.closest("a.social-link");
+        if (link) return send({ ev: "click_" + link.textContent.trim().toLowerCase().replace(/[^a-z0-9]/g, "") });
+        const tab = e.target.closest(".tab");
+        if (tab) return send({ ev: "tab_" + String(tab.dataset.cat || "").replace(/-/g, "_") });
+        if (e.target.closest("#openTicketBtn")) return send({ ev: "open_booking" });
+        if (e.target.closest("#openBizBtn")) return send({ ev: "open_business" });
+      });
+
+      let spotifyLogged = false;
+      window.addEventListener("blur", () => {
+        setTimeout(() => {
+          const a = document.activeElement;
+          if (!spotifyLogged && a && a.tagName === "IFRAME") { spotifyLogged = true; send({ ev: "spotify_player" }); }
+        }, 0);
+      });
+
+      measure();
+      send();
+    })();
   </script>
 </body>
 </html>
