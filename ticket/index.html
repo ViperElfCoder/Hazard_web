@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Your ticket — Hazard</title>
+  <style>
+    :root {
+      --bg: #07050f; --panel: #110c1f; --line: rgba(192,132,252,0.22); --glow: rgba(139,92,246,0.35);
+      --text: #f5f3ff; --muted: #a79ec2; --accent: #c084fc; --bad: #fca5a5;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, system-ui, -apple-system, sans-serif; color: var(--text); line-height: 1.5;
+      background: radial-gradient(50rem 26rem at 50% 0, var(--glow), transparent 70%), var(--bg);
+      min-height: 100vh; padding: 1.25rem 1rem 3rem;
+    }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    a { color: var(--accent); }
+    .back { display: inline-block; margin-bottom: 1rem; font-size: 0.9rem; text-decoration: none; }
+    .panel { background: rgba(17,12,31,0.9); border: 1px solid var(--line); border-radius: 16px; padding: 1.1rem 1.2rem; margin-bottom: 1rem; }
+    h1 { font-size: 1.35rem; }
+    h2 { font-size: 1rem; margin-bottom: 0.6rem; }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); letter-spacing: 0.06em; }
+    .pill { display: inline-block; border-radius: 999px; padding: 0.1rem 0.75rem; font-size: 0.8rem; border: 1px solid var(--line); text-transform: capitalize; font-weight: 600; }
+    .pill.open { color: #fde68a; } .pill.confirmed { color: #86efac; } .pill.done { color: #a79ec2; } .pill.rejected { color: var(--bad); }
+    dl { display: grid; grid-template-columns: 110px 1fr; gap: 0.35rem 0.75rem; font-size: 0.9rem; }
+    dt { color: var(--muted); }
+    dd { word-break: break-word; white-space: pre-wrap; }
+    .msgs { display: flex; flex-direction: column; gap: 0.5rem; max-height: 380px; overflow-y: auto; padding: 0.25rem 0; margin-bottom: 0.85rem; }
+    .msg { max-width: 82%; padding: 0.5rem 0.8rem; border-radius: 14px; background: #090612; border: 1px solid var(--line); white-space: pre-wrap; word-break: break-word; font-size: 0.92rem; }
+    .msg.visitor { align-self: flex-end; background: rgba(124,58,237,0.28); }
+    .who { display: block; font-size: 0.7rem; color: var(--muted); margin-bottom: 0.1rem; }
+    .reply { display: flex; gap: 0.5rem; align-items: flex-end; }
+    textarea { flex: 1; background: #090612; color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem 0.8rem; font: inherit; font-size: 0.92rem; min-height: 64px; resize: vertical; }
+    .btn { background: var(--text); color: var(--bg); border: 0; border-radius: 999px; padding: 0.65rem 1.3rem; font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer; }
+    .btn.ghost { background: rgba(192,132,252,0.14); color: var(--text); border: 1px solid var(--line); padding: 0.45rem 1rem; font-weight: 500; font-size: 0.82rem; }
+    .btn:disabled { opacity: 0.55; cursor: default; }
+    .note { color: var(--muted); font-size: 0.82rem; }
+    .err { color: var(--bad); font-size: 0.85rem; min-height: 1.2em; margin-top: 0.4rem; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="/">&larr; Back to Hazard</a>
+
+    <div id="problem" class="panel hidden">
+      <h1>Ticket not found</h1>
+      <p class="note" id="problemText" style="margin-top:0.5rem"></p>
+    </div>
+
+    <div id="view" class="hidden">
+      <div class="panel">
+        <div class="head">
+          <div>
+            <h1 id="title">Your ticket</h1>
+            <div class="code" id="code"></div>
+          </div>
+          <span id="status" class="pill"></span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Details</h2>
+        <dl id="details"></dl>
+      </div>
+
+      <div class="panel">
+        <h2>Chat with Hazard</h2>
+        <div id="msgs" class="msgs"></div>
+        <div id="composer">
+          <div class="reply">
+            <textarea id="body" maxlength="1000" placeholder="Write a message..."></textarea>
+            <button id="sendBtn" class="btn" type="button">Send</button>
+          </div>
+          <p id="err" class="err"></p>
+        </div>
+        <p id="closedNote" class="note hidden">This ticket is closed, so new messages are turned off.</p>
+        <p id="replyNote" class="note" style="margin-top:0.6rem"></p>
+      </div>
+
+      <div class="panel">
+        <p class="note">This page is private. Anyone with this link can read and write on this ticket, so don't share it. Bookmark it to come back later.</p>
+        <button id="copyBtn" class="btn ghost" type="button" style="margin-top:0.6rem">Copy my private link</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const parts = (location.hash || "").slice(1).split(".");
+    const id = parts[0], token = parts[1];
+    const fmtTime = (iso) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    let lastSig = "";
+
+    function problem(text) {
+      $("#view").classList.add("hidden");
+      $("#problem").classList.remove("hidden");
+      $("#problemText").textContent = text;
+    }
+
+    async function call(payload) {
+      const r = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({ id, token }, payload))
+      });
+      const j = await r.json().catch(() => ({}));
+      return Object.assign({ httpStatus: r.status }, j);
+    }
+
+    function remember(adminMsgs) {
+      try {
+        const list = JSON.parse(localStorage.getItem("hz_tickets") || "[]");
+        const hit = list.find((t) => t.id === id);
+        if (hit) { hit.seen = adminMsgs; localStorage.setItem("hz_tickets", JSON.stringify(list)); }
+        else { list.unshift({ id, token, seen: adminMsgs }); localStorage.setItem("hz_tickets", JSON.stringify(list.slice(0, 30))); }
+      } catch (_) {}
+    }
+
+    function render(j) {
+      const t = j.ticket;
+      $("#problem").classList.add("hidden");
+      $("#view").classList.remove("hidden");
+      $("#title").textContent = t.kind === "business" ? "Your business request" : "Your booking ticket";
+      $("#code").textContent = "#" + t.id;
+      $("#status").className = "pill " + t.status;
+      $("#status").textContent = t.status;
+
+      const rows = [["Sent", fmtTime(t.created_at)]];
+      if (t.kind === "booking") rows.push(["Booking as", t.role]);
+      rows.push([t.kind === "business" ? "Option" : "Service", t.service]);
+      if (t.kind === "booking" && t.target_date) rows.push(["Target date", t.target_date]);
+      rows.push(["Budget", t.budget ? `${t.budget} ${t.currency}` : (t.kind === "business" ? "Free (featuring)" : "Open")]);
+      if (t.notes) rows.push(["Your notes", t.notes]);
+      $("#details").innerHTML = rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("");
+
+      const sig = j.messages.length + ":" + (j.messages.length ? j.messages[j.messages.length - 1].id : 0) + ":" + t.status;
+      if (sig !== lastSig) {
+        lastSig = sig;
+        const box = $("#msgs");
+        const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+        box.innerHTML = j.messages.length
+          ? j.messages.map((m) => `<div class="msg ${m.sender}"><span class="who">${m.sender === "admin" ? "Hazard" : "You"} · ${esc(fmtTime(m.created_at))}</span>${esc(m.body)}</div>`).join("")
+          : '<p class="note">No messages yet. Write to Hazard below.</p>';
+        if (stick) box.scrollTop = box.scrollHeight;
+      }
+
+      $("#composer").classList.toggle("hidden", !t.chat_open);
+      $("#closedNote").classList.toggle("hidden", t.chat_open);
+      $("#replyNote").textContent = t.can_email && t.mail_replies
+        ? "Hazard's replies also arrive in your email. You can answer here."
+        : "Replies from Hazard appear on this page. Bookmark it and check back, or find it under \"My tickets\" on the site.";
+
+      remember(j.messages.filter((m) => m.sender === "admin").length);
+    }
+
+    async function refresh() {
+      const j = await call({ action: "get" });
+      if (j.ok) render(j);
+      else if (j.httpStatus === 404) problem("This ticket doesn't exist anymore, or the link is incomplete. Open it again from \"My tickets\" on the site.");
+    }
+
+    $("#sendBtn").addEventListener("click", async () => {
+      const text = $("#body").value.trim();
+      if (!text) return;
+      const btn = $("#sendBtn");
+      btn.disabled = true; $("#err").textContent = "";
+      const j = await call({ action: "send", body: text });
+      btn.disabled = false;
+      if (j.ok) { $("#body").value = ""; lastSig = ""; render(j); const box = $("#msgs"); box.scrollTop = box.scrollHeight; }
+      else $("#err").textContent = j.error || "Couldn't send. Please try again.";
+    });
+    $("#body").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#sendBtn").click(); });
+    $("#copyBtn").addEventListener("click", () => {
+      navigator.clipboard?.writeText(location.href).then(() => { $("#copyBtn").textContent = "Link copied"; setTimeout(() => { $("#copyBtn").textContent = "Copy my private link"; }, 2000); }).catch(() => {});
+    });
+
+    if (!id || !token) {
+      problem("This link is incomplete. Open your ticket from \"My tickets\" on the Hazard site, or use the full private link you were given.");
+    } else {
+      refresh();
+      setInterval(() => { if (!document.hidden) refresh().catch(() => {}); }, 6000);
+    }
+  </script>
+</body>
+</html>
