@@ -61,6 +61,9 @@
       overflow: hidden;
       z-index: 0;
       pointer-events: none;
+      /* soft fade at the bottom so the background never ends in a hard line (desktop) */
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 70%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 70%, transparent 100%);
     }
     .hero-bg {
       display: block;
