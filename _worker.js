@@ -31,6 +31,10 @@ export default {
       if (url.pathname === "/api/my") return await handleMy(request, env);
       if (url.pathname === "/api/chat") return await handleChat(request, env, url);
       if (url.pathname === "/api/admin") return await handleAdmin(request, env, url);
+      if (url.pathname === "/api/posts") return await handlePosts(request, env);
+      if (url.pathname === "/api/photo") return await handlePhoto(request, env, url);
+      if (url.pathname === "/api/me-photos") return await handleMePhotos(request, env);
+      if (url.pathname === "/api/content") return await handleContent(request, env, url);
     } catch (err) {
       console.error(err);
       return json({ ok: false, error: "Server error" }, 500);
@@ -443,4 +447,182 @@ async function handleAdmin(request, env, url) {
     events: events.results,
     recent: recent.results
   });
+}
+
+
+/* ------------------------------------------------------- posts & photos */
+
+const POST_CATS = ["upcoming-events", "future-projects", "small-talk", "instagram"];
+const PHOTO_MIMES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_PHOTO_B64 = 900000;
+const MAX_ME_PHOTOS = 40;
+
+const publicJson = (data) =>
+  new Response(JSON.stringify(data), {
+    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" }
+  });
+
+async function isAdmin(request, env) {
+  const given = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  return !!env.ADMIN_PASSWORD && (await safeEqual(given, env.ADMIN_PASSWORD));
+}
+
+const safeLink = (v) => {
+  const s = clean(v, 500);
+  return /^https?:\/\/[^\s]+$/i.test(s) ? s : "";
+};
+const igUrl = (v) => {
+  const m = String(v || "").match(/^https?:\/\/(?:www\.)?instagram\.com\/(?:[A-Za-z0-9._]+\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]{5,20})/i);
+  if (!m) return "";
+  const kind = m[1].toLowerCase() === "reels" ? "reel" : m[1].toLowerCase();
+  return `https://www.instagram.com/${kind}/${m[2]}/`;
+};
+const validDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+
+async function handlePosts(request, env) {
+  if (request.method !== "GET") return json({ ok: false }, 405);
+  const { results } = await env.DB.prepare(
+    "SELECT id, cat, title, body, event_date, link, photo_id, created_at FROM posts WHERE cat != 'instagram' ORDER BY id DESC LIMIT 50"
+  ).all();
+  const ig = await env.DB.prepare(
+    "SELECT id, cat, title, body, event_date, link, photo_id, created_at FROM posts WHERE cat = 'instagram' ORDER BY id DESC LIMIT 1"
+  ).first();
+  return publicJson({ ok: true, posts: (results || []).concat(ig ? [ig] : []) });
+}
+
+async function handlePhoto(request, env, url) {
+  if (request.method !== "GET") return json({ ok: false }, 405);
+  const id = Number(url.searchParams.get("id"));
+  if (!Number.isInteger(id) || id < 1) return new Response("Not found", { status: 404 });
+  const row = await env.DB.prepare("SELECT mime, data FROM photos WHERE id = ?").bind(id).first();
+  if (!row) return new Response("Not found", { status: 404 });
+  const bin = atob(row.data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": row.mime,
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
+}
+
+async function handleMePhotos(request, env) {
+  if (request.method !== "GET") return json({ ok: false }, 405);
+  const { results } = await env.DB.prepare("SELECT id FROM photos WHERE scope = 'me' ORDER BY id ASC LIMIT ?")
+    .bind(MAX_ME_PHOTOS).all();
+  return publicJson({ ok: true, ids: (results || []).map((r) => r.id) });
+}
+
+async function savePhoto(env, scope, photo) {
+  if (!photo || !PHOTO_MIMES.includes(photo.mime)) return null;
+  const data = String(photo.data || "");
+  if (!data || data.length > MAX_PHOTO_B64 || !/^[A-Za-z0-9+/=]+$/.test(data)) return null;
+  const res = await env.DB.prepare("INSERT INTO photos (scope, mime, data, created_at) VALUES (?, ?, ?, ?)")
+    .bind(scope, photo.mime, data, new Date().toISOString()).run();
+  return res.meta.last_row_id;
+}
+
+async function handleContent(request, env, url) {
+  if (!(await isAdmin(request, env))) {
+    await new Promise((r) => setTimeout(r, 500));
+    return json({ ok: false, error: "Unauthorized" }, 401);
+  }
+
+  if (request.method === "GET") {
+    const posts = (await env.DB.prepare(
+      "SELECT id, cat, title, body, event_date, link, photo_id, created_at FROM posts WHERE cat != 'instagram' ORDER BY id DESC LIMIT 100"
+    ).all()).results || [];
+    const instagram = await env.DB.prepare(
+      "SELECT id, link, created_at FROM posts WHERE cat = 'instagram' ORDER BY id DESC LIMIT 1"
+    ).first();
+    const me = (await env.DB.prepare("SELECT id FROM photos WHERE scope = 'me' ORDER BY id ASC").all()).results || [];
+    return json({ ok: true, posts, instagram: instagram || null, me: me.map((r) => r.id), webhook: !!env.SOCIAL_WEBHOOK_URL });
+  }
+  if (request.method !== "POST") return json({ ok: false }, 405);
+
+  let b;
+  try { b = await request.json(); } catch { return json({ ok: false, error: "Bad request" }, 400); }
+  const action = b.action;
+
+  if (action === "post_add") {
+    const cat = POST_CATS.includes(b.cat) ? b.cat : null;
+    if (cat === "instagram") {
+      const igLink = igUrl(b.link);
+      if (!igLink) return json({ ok: false, error: "Paste the link of an Instagram post or reel, like https://www.instagram.com/p/XXXXX/" }, 400);
+      const ins = await env.DB.prepare(
+        "INSERT INTO posts (cat, title, body, event_date, link, photo_id, created_at) VALUES ('instagram', 'Instagram post', '', NULL, ?, NULL, ?)"
+      ).bind(igLink, new Date().toISOString()).run();
+      await env.DB.prepare("DELETE FROM posts WHERE cat = 'instagram' AND id != ?").bind(ins.meta.last_row_id).run();
+      return json({ ok: true, id: ins.meta.last_row_id, broadcast: "off", link: igLink });
+    }
+    const title = clean(b.title, 120);
+    if (!cat || !title) return json({ ok: false, error: "Add a title and pick a type." }, 400);
+    const body = clean(b.body, 5000);
+    const eventDate = cat === "upcoming-events" ? validDate(clean(b.event_date, 10)) : "";
+    const link = safeLink(b.link);
+    let photoId = null;
+    if (b.photo) {
+      photoId = await savePhoto(env, "post", b.photo);
+      if (!photoId) return json({ ok: false, error: "That photo is invalid or too big." }, 400);
+    }
+    const res = await env.DB.prepare(
+      "INSERT INTO posts (cat, title, body, event_date, link, photo_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    ).bind(cat, title, body, eventDate || null, link || null, photoId, new Date().toISOString()).run();
+
+    let broadcast = "off";
+    if (b.broadcast) {
+      if (!env.SOCIAL_WEBHOOK_URL) broadcast = "not_configured";
+      else {
+        try {
+          const r = await fetch(env.SOCIAL_WEBHOOK_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: cat === "upcoming-events" ? "event" : "project",
+              title,
+              text: body,
+              date: eventDate || "",
+              link: link || url.origin + "/",
+              site: url.origin + "/",
+              image: photoId ? `${url.origin}/api/photo?id=${photoId}` : ""
+            }),
+            signal: AbortSignal.timeout(8000)
+          });
+          broadcast = r.ok ? "sent" : "failed";
+        } catch (err) {
+          console.error("Social webhook failed", err);
+          broadcast = "failed";
+        }
+      }
+    }
+    return json({ ok: true, id: res.meta.last_row_id, broadcast });
+  }
+
+  if (action === "post_delete") {
+    const id = Number(b.id);
+    if (!Number.isInteger(id) || id < 1) return json({ ok: false, error: "Bad request" }, 400);
+    const row = await env.DB.prepare("SELECT photo_id FROM posts WHERE id = ?").bind(id).first();
+    await env.DB.prepare("DELETE FROM posts WHERE id = ?").bind(id).run();
+    if (row && row.photo_id) await env.DB.prepare("DELETE FROM photos WHERE id = ? AND scope = 'post'").bind(row.photo_id).run();
+    return json({ ok: true });
+  }
+
+  if (action === "photo_add") {
+    const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM photos WHERE scope = 'me'").first();
+    if (count && count.n >= MAX_ME_PHOTOS) return json({ ok: false, error: `You can keep up to ${MAX_ME_PHOTOS} photos. Delete one first.` }, 400);
+    const id = await savePhoto(env, "me", b.photo);
+    if (!id) return json({ ok: false, error: "That photo is invalid or too big." }, 400);
+    return json({ ok: true, id });
+  }
+
+  if (action === "photo_delete") {
+    const id = Number(b.id);
+    if (!Number.isInteger(id) || id < 1) return json({ ok: false, error: "Bad request" }, 400);
+    await env.DB.prepare("DELETE FROM photos WHERE id = ? AND scope = 'me'").bind(id).run();
+    return json({ ok: true });
+  }
+
+  return json({ ok: false, error: "Bad request" }, 400);
 }

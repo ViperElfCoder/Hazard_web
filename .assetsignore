@@ -3,3 +3,4 @@ _routes.json
 wrangler.jsonc
 schema.sql
 upgrade.sql
+upgrade2.sql
