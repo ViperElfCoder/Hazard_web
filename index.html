@@ -712,6 +712,37 @@ Making different music عن بقيه الخلق.</p>
       heroBg.style.transform = `translate(${bgSettings.x}%, ${bgSettings.y}%) scale(${safeScale})`;
     }
 
+    // Keeps the DESKTOP background the same size it was before the Instagram panel was added.
+    // (The background stretches to the page height, and the Instagram panel made the page much taller,
+    // which zoomed the image in. Here we leave the Instagram panel out of the background's height.)
+    (function fitDesktopBackground() {
+      const stage = document.querySelector(".bg-stage");
+      if (!stage) return;
+      const ig = document.getElementById("instagram");
+      const desktop = window.matchMedia("(min-width: 721px)");
+
+      function fit() {
+        if (!desktop.matches) {          // phones: the CSS above already sets the height
+          stage.style.bottom = "";
+          stage.style.height = "";
+          return;
+        }
+        let extra = 0;
+        if (ig) {
+          const cs = getComputedStyle(ig);
+          extra = ig.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+        }
+        stage.style.bottom = "auto";
+        stage.style.height = Math.max(0, document.body.offsetHeight - extra) + "px";
+      }
+
+      fit();
+      window.addEventListener("resize", fit);
+      window.addEventListener("load", fit);
+      if (desktop.addEventListener) desktop.addEventListener("change", fit);
+      if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+    })();
+
     // Numbered photos loader + auto-slide inside me/ (me/1.png, me/2.png, ...)
     (function loadMePhotos() {
       const box = document.getElementById("aboutPhotoBox");
