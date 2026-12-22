@@ -59,6 +59,22 @@
     .msg .who { display: block; font-size: 0.7rem; color: var(--muted); }
     .reply { display: flex; gap: 0.5rem; align-items: flex-end; }
     .reply textarea { flex: 1; min-height: 60px; background: #090612; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.7rem; font: inherit; font-size: 0.85rem; resize: vertical; }
+  
+    .form-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 0.75rem; }
+    .field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); }
+    .field.wide { grid-column: 1 / -1; }
+    .field input, .field select, .field textarea { width: 100%; }
+    .field textarea { background: #090612; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.7rem; font: inherit; font-size: 0.85rem; min-height: 90px; resize: vertical; }
+    .check { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; font-size: 0.85rem; }
+    .check input { width: auto; }
+    .ok { color: var(--good); font-size: 0.85rem; }
+    .post-row { display: flex; gap: 0.75rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid rgba(192,132,252,0.12); }
+    .grow { flex: 1; min-width: 0; word-break: break-word; }
+    .thumb { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: #090612; flex: none; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+    .gallery { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); margin-top: 0.9rem; }
+    .gal-item { position: relative; }
+    .gal-item img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+    .gal-item button { position: absolute; top: 4px; right: 4px; padding: 0.15rem 0.55rem; font-size: 0.72rem; background: rgba(9,6,18,0.85); }
   </style>
 </head>
 <body>
@@ -125,6 +141,60 @@
       </div>
 
       <div class="panel">
+        <h2>Post an event or future project</h2>
+        <p class="muted" style="margin-bottom:0.75rem">It appears on your site under "Upcoming Events" or "Future Projects".</p>
+        <div class="form-grid">
+          <label class="field">Type
+            <select id="pCat"><option value="upcoming-events">Upcoming event</option><option value="future-projects">Future project</option><option value="small-talk">Small talk / discussion</option></select>
+          </label>
+          <label class="field" id="dateField">Date
+            <input id="pDate" type="date" />
+          </label>
+          <label class="field wide">Title
+            <input id="pTitle" maxlength="120" placeholder="e.g. Live show in Cairo" />
+          </label>
+          <label class="field wide">Description
+            <textarea id="pBody" maxlength="5000" placeholder="What is it, where, when... or write anything you want to talk about"></textarea>
+          </label>
+          <label class="field wide">Link (optional)
+            <input id="pLink" placeholder="https://..." />
+          </label>
+          <label class="field wide">Photo (optional)
+            <input id="pPhoto" type="file" accept="image/*" />
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" id="bcBox" /> Also send to my social media <span id="bcNote" class="muted"></span></label>
+        <div class="tools" style="margin-top:0.75rem">
+          <button id="postBtn" class="btn primary" type="button">Post</button>
+          <button id="copyCap" class="btn hidden" type="button">Copy caption</button>
+          <span id="postStatus" class="muted"></span>
+        </div>
+        <div id="postList" style="margin-top:1rem"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Pinned Instagram post <span class="muted">(optional)</span></h2>
+        <p class="muted" style="margin-bottom:0.75rem">Your Instagram feed on the site updates by itself. Only use this if you want one specific post shown above the feed: open the post on Instagram, tap Share (or the three dots), choose Copy link, and paste it here.</p>
+        <div class="tools">
+          <input id="igLink" placeholder="https://www.instagram.com/p/..." style="flex:1;min-width:240px" />
+          <button id="igBtn" class="btn primary" type="button">Update</button>
+          <span id="igStatus" class="muted"></span>
+        </div>
+        <p id="igNow" class="muted" style="margin-top:0.6rem"></p>
+      </div>
+
+      <div class="panel">
+        <h2>My photos <span class="muted">(shown in the About Me section)</span></h2>
+        <div class="tools">
+          <input id="mePhotos" type="file" accept="image/*" multiple />
+          <button id="meBtn" class="btn primary" type="button">Upload</button>
+          <span id="meStatus" class="muted"></span>
+        </div>
+        <div id="meGrid" class="gallery"></div>
+        <p class="muted" style="margin-top:0.6rem">Photos already in the site's <code>me/</code> folder (1.png, 2.png, ...) stay as they are. Photos you upload here are added after them.</p>
+      </div>
+
+      <div class="panel">
         <h2>Tickets <span id="ticketCount" class="muted"></span></h2>
         <div class="table-wrap"><table id="tickets"></table></div>
       </div>
@@ -146,7 +216,7 @@
       click_tiktok: "Clicked TikTok", click_instagram: "Clicked Instagram", click_youtube: "Clicked YouTube",
       click_spotify: "Clicked Spotify", click_soundcloud: "Clicked SoundCloud",
       spotify_player: "Used the Spotify player",
-      tab_releases: "Tab: Releases", tab_future_projects: "Tab: Future Projects", tab_upcoming_events: "Tab: Upcoming Events"
+      tab_releases: "Tab: Releases", tab_future_projects: "Tab: Future Projects", tab_upcoming_events: "Tab: Upcoming Events", tab_small_talk: "Tab: Small Talk"
     };
     const STATUSES = ["open", "confirmed", "done", "rejected"];
     const tz = -new Date().getTimezoneOffset();
@@ -321,9 +391,155 @@
       }
     });
 
+    /* ---- events, projects and photos ---- */
+    const CAT_LABEL = { "upcoming-events": "Event", "future-projects": "Project", "small-talk": "Small talk" };
+    let lastCaption = "";
+    const postApi = (payload) => api("/api/content", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const MAX_B64 = 850000;
+
+    function resizeImage(file, maxSide) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          let w = img.naturalWidth, h = img.naturalHeight;
+          const k = Math.min(1, maxSide / Math.max(w, h));
+          w = Math.round(w * k); h = Math.round(h * k);
+          const c = document.createElement("canvas"); c.width = w; c.height = h;
+          const ctx = c.getContext("2d"); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          let q = 0.85, data = c.toDataURL("image/jpeg", q);
+          while (data.length > MAX_B64 && q > 0.4) { q -= 0.1; data = c.toDataURL("image/jpeg", q); }
+          if (data.length > MAX_B64) return reject(new Error("That photo is too big even after shrinking. Try a smaller one."));
+          resolve({ mime: "image/jpeg", data: data.split(",")[1] });
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Couldn't read that image. Try a JPG or PNG.")); };
+        img.src = url;
+      });
+    }
+
+    async function loadContent() {
+      const j = await api("/api/content");
+      if (!j.ok) {
+        $("#postList").innerHTML = '<p class="muted">Posts are not set up yet. Run upgrade2.sql on your database first.</p>';
+        return;
+      }
+      $("#igNow").innerHTML = j.instagram
+        ? `Pinned now: <a href="${esc(j.instagram.link)}" target="_blank" rel="noopener">${esc(j.instagram.link)}</a> <button class="btn danger" type="button" data-igdel="${Number(j.instagram.id)}">Remove</button>`
+        : "Nothing pinned. Only the automatic feed is showing.";
+      $("#bcBox").disabled = !j.webhook;
+      $("#bcNote").textContent = j.webhook
+        ? "(sent to your automation, which publishes to your accounts)"
+        : "(not connected yet: add SOCIAL_WEBHOOK_URL in Cloudflare)";
+      $("#postList").innerHTML = j.posts.length
+        ? j.posts.map((p) => `<div class="post-row">${p.photo_id ? `<img class="thumb" src="/api/photo?id=${Number(p.photo_id)}" alt="">` : '<div class="thumb">&#9835;</div>'}<div class="grow"><strong>${esc(p.title)}</strong> <span class="tag">${esc(CAT_LABEL[p.cat] || p.cat)}</span>${p.event_date ? ` <span class="muted">${esc(p.event_date)}</span>` : ""}<div class="muted">${esc((p.body || "").slice(0, 140))}</div></div><button class="btn danger" type="button" data-delpost="${Number(p.id)}">Delete</button></div>`).join("")
+        : '<p class="muted">Nothing posted yet.</p>';
+      $("#meGrid").innerHTML = j.me.length
+        ? j.me.map((id) => `<div class="gal-item"><img src="/api/photo?id=${Number(id)}" alt="" loading="lazy"><button class="btn danger" type="button" data-delphoto="${Number(id)}">Delete</button></div>`).join("")
+        : '<p class="muted">No uploaded photos yet.</p>';
+    }
+
+    (function initPostForm() {
+      const n = new Date();
+      $("#pDate").min = n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
+      $("#pCat").addEventListener("change", () => $("#dateField").classList.toggle("hidden", $("#pCat").value !== "upcoming-events"));
+    })();
+
+    $("#postBtn").addEventListener("click", async () => {
+      const st = $("#postStatus"), btn = $("#postBtn");
+      const title = $("#pTitle").value.trim();
+      if (!title) { st.className = "err"; st.textContent = "Add a title first."; return; }
+      btn.disabled = true; st.className = "muted"; st.textContent = "Posting...";
+      try {
+        const cat = $("#pCat").value;
+        const payload = { action: "post_add", cat, title, body: $("#pBody").value.trim(), event_date: cat === "upcoming-events" ? $("#pDate").value : "", link: $("#pLink").value.trim(), broadcast: $("#bcBox").checked && !$("#bcBox").disabled };
+        const f = $("#pPhoto").files[0];
+        if (f) payload.photo = await resizeImage(f, 1400);
+        const j = await postApi(payload);
+        if (!j.ok) throw new Error(j.error || "Couldn't post.");
+        const extra = { sent: " Sent to your social automation.", failed: " The social automation didn't answer, so only the site was updated.", not_configured: " Social automation isn't set up yet, so only the site was updated." }[j.broadcast] || "";
+        lastCaption = [title, payload.body, payload.event_date ? "Date: " + payload.event_date : "", payload.link].filter(Boolean).join("\n\n");
+        st.className = "ok"; st.textContent = "Posted on the site." + extra;
+        $("#copyCap").classList.remove("hidden");
+        ["#pTitle", "#pBody", "#pLink", "#pDate", "#pPhoto"].forEach((s) => { $(s).value = ""; });
+        await loadContent();
+      } catch (e) {
+        st.className = "err"; st.textContent = e.message || "Couldn't post.";
+      }
+      btn.disabled = false;
+    });
+
+    $("#igBtn").addEventListener("click", async () => {
+      const st = $("#igStatus"), btn = $("#igBtn");
+      const link = $("#igLink").value.trim();
+      if (!link) { st.className = "err"; st.textContent = "Paste the post link first."; return; }
+      btn.disabled = true; st.className = "muted"; st.textContent = "Updating...";
+      try {
+        const j = await postApi({ action: "post_add", cat: "instagram", link });
+        if (!j.ok) throw new Error(j.error || "Couldn't update.");
+        st.className = "ok"; st.textContent = "Done. Your site now shows this post.";
+        $("#igLink").value = "";
+        await loadContent();
+      } catch (e) {
+        st.className = "err"; st.textContent = e.message || "Couldn't update.";
+      }
+      btn.disabled = false;
+    });
+
+    $("#igNow").addEventListener("click", async (e) => {
+      const b = e.target.closest("button[data-igdel]");
+      if (!b || !confirm("Remove the pinned Instagram post?")) return;
+      await postApi({ action: "post_delete", id: Number(b.dataset.igdel) });
+      loadContent().catch(() => {});
+    });
+
+    $("#copyCap").addEventListener("click", () => {
+      navigator.clipboard && navigator.clipboard.writeText(lastCaption).then(() => {
+        $("#copyCap").textContent = "Copied"; setTimeout(() => { $("#copyCap").textContent = "Copy caption"; }, 1800);
+      }).catch(() => {});
+    });
+
+    $("#postList").addEventListener("click", async (e) => {
+      const b = e.target.closest("button[data-delpost]");
+      if (!b || !confirm("Delete this post from your site?")) return;
+      await postApi({ action: "post_delete", id: Number(b.dataset.delpost) });
+      loadContent().catch(() => {});
+    });
+
+    $("#meBtn").addEventListener("click", async () => {
+      const files = Array.from($("#mePhotos").files);
+      if (!files.length) return;
+      const st = $("#meStatus"), btn = $("#meBtn");
+      btn.disabled = true; let done = 0;
+      try {
+        for (const f of files) {
+          st.className = "muted"; st.textContent = `Uploading ${done + 1} of ${files.length}...`;
+          const photo = await resizeImage(f, 1600);
+          const j = await postApi({ action: "photo_add", photo });
+          if (!j.ok) throw new Error(j.error || "Upload failed.");
+          done++;
+        }
+        st.className = "ok"; st.textContent = `Added ${done} photo${done > 1 ? "s" : ""}.`;
+        $("#mePhotos").value = "";
+        await loadContent();
+      } catch (e) {
+        st.className = "err"; st.textContent = (done ? `Added ${done}. ` : "") + (e.message || "Upload failed.");
+        if (done) loadContent().catch(() => {});
+      }
+      btn.disabled = false;
+    });
+
+    $("#meGrid").addEventListener("click", async (e) => {
+      const b = e.target.closest("button[data-delphoto]");
+      if (!b || !confirm("Delete this photo?")) return;
+      await postApi({ action: "photo_delete", id: Number(b.dataset.delphoto) });
+      loadContent().catch(() => {});
+    });
+
     async function start() {
       $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
       try { await load(); } catch (_) { return; }
+      loadContent().catch(() => {});
       clearInterval(timer);
       timer = setInterval(() => {
         if (document.activeElement && document.activeElement.tagName === "TEXTAREA") return;
