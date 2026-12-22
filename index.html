@@ -23,7 +23,7 @@
       "sameAs": [
         "https://open.spotify.com/artist/193GclZwR4SuDMTuKiZdjp",
         "https://tiktok.com/@hiitshazard",
-        "https://instagram.com/hiitshazard",
+        "https://instagram.com/hazardprodmusic",
         "https://www.youtube.com/@Hazarditsme",
         "https://soundcloud.com/user-558784594"
       ]
@@ -426,6 +426,24 @@
       .about-photo { max-width: 260px; margin: 0 auto; }
       .ticket-row { grid-template-columns: 1fr; }
     }
+  
+    .post-list { display: grid; gap: 0.9rem; padding: 0.5rem 0; }
+    .post-card { display: flex; gap: 1rem; background: rgba(17,12,31,0.85); border: 1px solid rgba(192,132,252,0.22); border-radius: 14px; padding: 0.8rem; align-items: flex-start; }
+    .post-img { width: 140px; max-width: 38%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; flex: none; }
+    .post-text { min-width: 0; }
+    .post-text h3 { font-size: 1.05rem; margin: 0.1rem 0 0.35rem; }
+    .post-date { color: #c084fc; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.03em; }
+    .post-body { color: #d8d2ec; font-size: 0.9rem; white-space: pre-wrap; word-break: break-word; }
+    .post-link { display: inline-block; margin-top: 0.5rem; color: #c084fc; font-size: 0.88rem; }
+    @media (max-width: 560px) { .post-card { flex-direction: column; } .post-img { width: 100%; max-width: 100%; aspect-ratio: 16 / 10; } }
+  
+    .ig-panel { position: relative; z-index: 2; text-align: center; background: rgba(17, 12, 31, 0.86); border: 1px solid var(--line); border-radius: 18px; padding: 1.5rem; margin-bottom: 2.5rem; }
+    .ig-panel h2 { font-size: 1.4rem; margin-bottom: 1rem; }
+    .ig-embed { max-width: 420px; margin: 0 auto 1rem; }
+    .ig-embed iframe { width: 100%; height: 620px; border: 0; border-radius: 12px; background: #fff; }
+    .ig-feed { max-width: 100%; margin: 0 auto 1.1rem; text-align: left; min-height: 40px; }
+    .ig-follow { display: inline-block; background: rgba(192,132,252,0.16); border: 1px solid var(--line); color: inherit; text-decoration: none; border-radius: 999px; padding: 0.55rem 1.3rem; font-weight: 600; font-size: 0.92rem; }
+    .ig-follow:hover { background: rgba(192,132,252,0.28); }
   </style>
 </head>
 <body>
@@ -448,6 +466,7 @@
       <aside>
         <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
         <button class="tab active" type="button" data-cat="releases">Releases</button>
+        <button class="tab" type="button" data-cat="small-talk">Small Talk</button>
         <button class="tab" type="button" data-cat="future-projects">Future Projects</button>
         <button class="tab" type="button" data-cat="upcoming-events">Upcoming Events</button>
       </aside>
@@ -455,6 +474,16 @@
         <div id="list"></div>
         <div id="spotifyEmbed" class="spotify-embed-wrap hidden"></div>
       </main>
+    </section>
+
+    <section id="instagram" class="ig-panel" aria-label="Latest Instagram post">
+      <h2>Latest on Instagram</h2>
+      <div id="igEmbed" class="ig-embed hidden"></div>
+      <div class="ig-feed">
+        <div class="sk-instagram-feed" data-embed-id="25737043"></div>
+        <script src="https://widgets.sociablekit.com/instagram-feed/widget.js" defer></script>
+      </div>
+      <a class="ig-follow" href="https://instagram.com/hazardprodmusic" target="_blank" rel="noopener noreferrer">Follow @hazardprodmusic</a>
     </section>
 
     <section id="about" class="about-panel" aria-label="About Hazard">
@@ -476,7 +505,7 @@ Making different music عن بقيه الخلق.</p>
         <img src="images/tiktok.png" alt="TikTok logo" />
         <span>TikTok</span>
       </a>
-      <a class="social-link" href="https://instagram.com/hiitshazard" target="_blank" rel="noopener noreferrer">
+      <a class="social-link" href="https://instagram.com/hazardprodmusic" target="_blank" rel="noopener noreferrer">
         <img src="images/instagram.png" alt="Instagram logo" />
         <span>Instagram</span>
       </a>
@@ -754,8 +783,16 @@ Making different music عن بقيه الخلق.</p>
         const results = (await Promise.all(checks))
           .filter(Boolean)
           .sort((a, b) => a.num - b.num);
-        if (results.length) {
-          found.push(...results);
+        // Photos uploaded from the admin panel are added after the numbered files in me/
+        let uploaded = [];
+        try {
+          const r = await fetch("/api/me-photos");
+          const j = await r.json();
+          if (j && j.ok) uploaded = (j.ids || []).map((id) => ({ src: "/api/photo?id=" + Number(id) }));
+        } catch (_) {}
+        const all = results.concat(uploaded).map((it, i) => ({ num: i + 1, src: it.src }));
+        if (all.length) {
+          found.push(...all);
           renderPhoto();
           startAutoSlide();
         }
@@ -780,7 +817,8 @@ Making different music عن بقيه الخلق.</p>
     const emptyLabels = {
       "releases": "No releases listed yet.",
       "future-projects": "No future projects announced yet.",
-      "upcoming-events": "No upcoming events announced yet."
+      "upcoming-events": "No upcoming events announced yet.",
+      "small-talk": "Nothing here yet. Check back soon."
     };
 
     function playSpotify(trackId, title) {
@@ -797,6 +835,47 @@ Making different music عن بقيه الخلق.</p>
       return `<img class="track-art" src="${t.art}" alt="${t.title} cover" loading="lazy" onerror="this.outerHTML='<div class=&quot;track-art track-art-ph&quot; aria-hidden=&quot;true&quot;>&#9835;</div>'" />`;
     }
 
+    // Events and future projects posted from the admin panel (loaded from /api/posts)
+    let posts = [];
+    function hzEsc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    function postsFor(cat) {
+      const n = new Date();
+      const today = n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0");
+      let items = posts.filter((p) => p.cat === cat);
+      if (cat === "upcoming-events") {
+        items = items
+          .filter((p) => !p.event_date || p.event_date >= today)
+          .sort((a, b) => (a.event_date || "9999").localeCompare(b.event_date || "9999"));
+      }
+      return items;
+    }
+    function renderInstagram() {
+      const box = document.getElementById("igEmbed");
+      if (!box) return;
+      const p = posts.find((x) => x.cat === "instagram");
+      const m = p && String(p.link || "").match(/^https:\/\/www\.instagram\.com\/(p|reel|tv)\/([A-Za-z0-9_-]+)\//);
+      if (!m) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+      box.classList.remove("hidden");
+      box.innerHTML = `<iframe src="https://www.instagram.com/${m[1]}/${m[2]}/embed" title="Latest Instagram post by Hazard" loading="lazy" scrolling="no" allowtransparency="true" allow="encrypted-media"></iframe>`;
+    }
+    function postCard(p) {
+      const img = p.photo_id ? `<img class="post-img" src="/api/photo?id=${Number(p.photo_id)}" alt="${hzEsc(p.title)}" loading="lazy" />` : "";
+      let date = "";
+      if (p.event_date) {
+        const d = new Date(p.event_date + "T00:00:00");
+        date = `<div class="post-date">${hzEsc(d.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" }))}</div>`;
+      } else if (p.cat === "small-talk" && p.created_at) {
+        const d = new Date(p.created_at);
+        if (!isNaN(d)) date = `<div class="post-date">${hzEsc(d.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" }))}</div>`;
+      }
+      const body = p.body ? `<p class="post-body">${hzEsc(p.body)}</p>` : "";
+      const link = p.link && /^https?:\/\//i.test(p.link)
+        ? `<a class="post-link" href="${hzEsc(p.link)}" target="_blank" rel="noopener noreferrer">More info &rarr;</a>` : "";
+      return `<article class="post-card">${img}<div class="post-text">${date}<h3>${hzEsc(p.title)}</h3>${body}${link}</div></article>`;
+    }
+
     function render() {
       const filtered = tracks.filter((t) => t.cat === activeCat);
       if (filtered.length) {
@@ -807,9 +886,12 @@ Making different music عن بقيه الخلق.</p>
       }
 
       // Track rows are hidden on purpose: the Spotify player below already lists the songs.
+      const shown = postsFor(activeCat);
       list.innerHTML = filtered.length
         ? ""
-        : `<p style="color:#a79ec2;padding:0.75rem 0;">${emptyLabels[activeCat]}</p>`;
+        : shown.length
+          ? `<div class="post-list">${shown.map(postCard).join("")}</div>`
+          : `<p style="color:#a79ec2;padding:0.75rem 0;">${emptyLabels[activeCat]}</p>`;
     }
 
     list.addEventListener("click", (e) => {
@@ -829,6 +911,9 @@ Making different music عن بقيه الخلق.</p>
     });
 
     render();
+    fetch("/api/posts").then((r) => r.json()).then((j) => {
+      if (j && j.ok) { posts = j.posts || []; renderInstagram(); if (activeCat !== "releases") render(); }
+    }).catch(() => {});
 
     function makeCode(prefix) {
       const num = Math.floor(1000 + Math.random() * 9000);
