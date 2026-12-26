@@ -141,6 +141,57 @@
       </div>
 
       <div class="panel">
+        <h2>3D Archive <span class="muted">(the 3D release page at /archive/)</span></h2>
+        <div class="tools">
+          <strong id="arState"></strong>
+          <button id="arToggle" class="btn" type="button">Turn off</button>
+        </div>
+        <p class="muted" style="margin:0.5rem 0 0.9rem">When it is off, the "3D Archive" button disappears from your site and anyone who opens /archive/ is sent back to the home page. Your releases below are kept.</p>
+        <div id="arList"></div>
+        <h3 id="arFormTitle" style="margin:1.1rem 0 0.6rem;font-size:0.95rem">Add a release</h3>
+        <div class="form-grid">
+          <label class="field wide">Title
+            <input id="arTitle" maxlength="80" placeholder="Song or release name" />
+          </label>
+          <label class="field">Release date
+            <input id="arDate" type="date" />
+          </label>
+          <label class="field">Length of the full song
+            <input id="arLen" maxlength="5" placeholder="3:32" />
+          </label>
+          <label class="field">Genre
+            <input id="arGenre" maxlength="40" value="Hip Hop/Rap" />
+          </label>
+          <label class="field">Sub-genre
+            <input id="arSub" maxlength="40" value="Trap" />
+          </label>
+          <label class="field">Language
+            <input id="arLang" maxlength="40" value="Arabic" />
+          </label>
+          <label class="field wide">Spotify link (add it after the release)
+            <input id="arSpotify" placeholder="https://open.spotify.com/..." />
+          </label>
+          <label class="field wide">Cover image (square works best)
+            <input id="arCover" type="file" accept="image/*" />
+          </label>
+          <label class="field wide">Preview audio (MP3 or M4A, 30 to 60 seconds, under 4 MB)
+            <input id="arAudio" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4" />
+          </label>
+          <label class="field wide">Motion cover video (optional, square MP4, under 5 MB)
+            <input id="arVideo" type="file" accept=".mp4,.m4v,video/mp4" />
+          </label>
+        </div>
+        <label class="check hidden" id="arVidRow"><input type="checkbox" id="arVidRemove" /> Remove the current motion video</label>
+        <p class="muted" id="arFileHint"></p>
+        <div class="tools" style="margin-top:0.6rem">
+          <button id="arSave" class="btn primary" type="button">Add release</button>
+          <button id="arCancel" class="btn hidden" type="button">Cancel</button>
+          <span id="arStatus" class="muted"></span>
+        </div>
+        <p class="muted" style="margin-top:0.6rem">Releases are shown in date order. Only a short preview is uploaded here, never the full song, so nobody can download an unreleased track.</p>
+      </div>
+
+      <div class="panel">
         <h2>Post an event or future project</h2>
         <p class="muted" style="margin-bottom:0.75rem">It appears on your site under "Upcoming Events" or "Future Projects".</p>
         <div class="form-grid">
@@ -424,6 +475,7 @@
         $("#postList").innerHTML = '<p class="muted">Posts are not set up yet. Run upgrade2.sql on your database first.</p>';
         return;
       }
+      if (j.archive) renderArchive(j.archive);
       $("#igNow").innerHTML = j.instagram
         ? `Pinned now: <a href="${esc(j.instagram.link)}" target="_blank" rel="noopener">${esc(j.instagram.link)}</a> <button class="btn danger" type="button" data-igdel="${Number(j.instagram.id)}">Remove</button>`
         : "Nothing pinned. Only the automatic feed is showing.";
@@ -534,6 +586,134 @@
       if (!b || !confirm("Delete this photo?")) return;
       await postApi({ action: "photo_delete", id: Number(b.dataset.delphoto) });
       loadContent().catch(() => {});
+    });
+
+    /* ---- 3D archive ---- */
+    let archiveState = { enabled: true, tracks: [] };
+    let arEditId = null;
+    const arWhen = (d) => {
+      const n = Math.ceil((new Date(d + "T00:00:00+02:00") - Date.now()) / 86400000);
+      return n > 1 ? "In " + n + " days" : n === 1 ? "Tomorrow" : n === 0 ? "Today" : "Out now";
+    };
+
+    function renderArchive(ar) {
+      archiveState = ar;
+      $("#arState").textContent = ar.enabled ? "The 3D Archive is ON" : "The 3D Archive is OFF";
+      $("#arToggle").textContent = ar.enabled ? "Turn off" : "Turn on";
+      $("#arList").innerHTML = ar.tracks.length
+        ? ar.tracks.map((t) => `<div class="post-row"><img class="thumb" src="${esc(t.cover)}" alt=""><div class="grow"><strong>${esc(t.title)}</strong> <span class="tag">${esc(arWhen(t.release_date))}</span> <span class="muted">${esc(t.release_date)}</span><div class="muted">${t.video ? "Motion video · " : ""}${t.spotify ? "Spotify link set" : "No Spotify link yet"}</div></div><button class="btn" type="button" data-aredit="${Number(t.id)}">Edit</button><button class="btn danger" type="button" data-ardel="${Number(t.id)}">Remove</button></div>`).join("")
+        : '<p class="muted">No releases yet. Add one below.</p>';
+    }
+
+    function arFill(t) {
+      arEditId = t ? t.id : null;
+      $("#arFormTitle").textContent = t ? "Edit release" : "Add a release";
+      $("#arSave").textContent = t ? "Save changes" : "Add release";
+      $("#arCancel").classList.toggle("hidden", !t);
+      $("#arTitle").value = t ? t.title : "";
+      $("#arDate").value = t ? t.release_date : "";
+      $("#arLen").value = t ? t.length : "";
+      $("#arGenre").value = t ? t.genre : "Hip Hop/Rap";
+      $("#arSub").value = t ? t.subgenre : "Trap";
+      $("#arLang").value = t ? t.language : "Arabic";
+      $("#arSpotify").value = t ? t.spotify : "";
+      ["#arCover", "#arAudio", "#arVideo"].forEach((s) => { $(s).value = ""; });
+      $("#arVidRemove").checked = false;
+      $("#arVidRow").classList.toggle("hidden", !(t && t.video));
+      $("#arFileHint").textContent = t ? "Leave the file boxes empty to keep the current cover, audio and video." : "";
+    }
+
+    function mediaMime(f) {
+      const n = f.name.toLowerCase();
+      if (n.endsWith(".mp3")) return "audio/mpeg";
+      if (n.endsWith(".m4a")) return "audio/mp4";
+      if (n.endsWith(".mp4") || n.endsWith(".m4v")) return "video/mp4";
+      return f.type || "";
+    }
+
+    function bytesToB64(buf) {
+      const bytes = new Uint8Array(buf);
+      let s = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(s);
+    }
+
+    async function uploadMedia(file, label, onStep) {
+      const start = await postApi({ action: "media_start", mime: mediaMime(file), size: file.size });
+      if (!start.ok) throw new Error(start.error || "Upload failed.");
+      const piece = start.chunk, count = Math.ceil(file.size / piece);
+      for (let i = 0; i < count; i++) {
+        onStep(`${label} (${i + 1} of ${count})...`);
+        const buf = await file.slice(i * piece, (i + 1) * piece).arrayBuffer();
+        const j = await postApi({ action: "media_chunk", id: start.id, idx: i, data: bytesToB64(buf) });
+        if (!j.ok) throw new Error(j.error || "Upload failed.");
+      }
+      const fin = await postApi({ action: "media_finish", id: start.id });
+      if (!fin.ok) throw new Error(fin.error || "Upload failed.");
+      return fin.url;
+    }
+
+    $("#arToggle").addEventListener("click", async () => {
+      const next = !archiveState.enabled;
+      if (!next && !confirm("Turn off the 3D Archive? The button disappears from your site and /archive/ sends visitors home.")) return;
+      const j = await postApi({ action: "archive_set", enabled: next });
+      if (j.ok) loadContent().catch(() => {});
+    });
+
+    $("#arList").addEventListener("click", async (e) => {
+      const ed = e.target.closest("button[data-aredit]");
+      if (ed) {
+        const t = archiveState.tracks.find((x) => x.id === Number(ed.dataset.aredit));
+        if (t) { arFill(t); $("#arFormTitle").scrollIntoView({ behavior: "smooth", block: "center" }); }
+        return;
+      }
+      const del = e.target.closest("button[data-ardel]");
+      if (!del) return;
+      const id = Number(del.dataset.ardel);
+      const t = archiveState.tracks.find((x) => x.id === id);
+      if (!t || !confirm(`Remove "${t.title}" from the 3D Archive?`)) return;
+      await postApi({ action: "archive_delete", id });
+      if (arEditId === id) arFill(null);
+      loadContent().catch(() => {});
+    });
+
+    $("#arCancel").addEventListener("click", () => { arFill(null); $("#arStatus").textContent = ""; });
+
+    $("#arSave").addEventListener("click", async () => {
+      const st = $("#arStatus"), btn = $("#arSave");
+      const say = (cls, msg) => { st.className = cls; st.textContent = msg; };
+      const title = $("#arTitle").value.trim(), date = $("#arDate").value;
+      if (!title || !date) return say("err", "Add a title and a release date.");
+      const coverF = $("#arCover").files[0], audioF = $("#arAudio").files[0], videoF = $("#arVideo").files[0];
+      if (arEditId == null && (!coverF || !audioF)) return say("err", "Choose a cover image and a preview audio file.");
+      if (audioF && audioF.size > 4000000) return say("err", `That audio file is ${(audioF.size / 1e6).toFixed(1)} MB. Use a short preview under 4 MB.`);
+      if (videoF && videoF.size > 5000000) return say("err", `That video is ${(videoF.size / 1e6).toFixed(1)} MB. Use a short square MP4 under 5 MB.`);
+      btn.disabled = true;
+      try {
+        const payload = {
+          action: "archive_save", id: arEditId, title, release_date: date,
+          genre: $("#arGenre").value.trim(), subgenre: $("#arSub").value.trim(), language: $("#arLang").value.trim(),
+          duration: $("#arLen").value.trim(), spotify: $("#arSpotify").value.trim(), remove_video: $("#arVidRemove").checked
+        };
+        if (coverF) {
+          say("muted", "Uploading cover...");
+          const j = await postApi({ action: "cover_add", photo: await resizeImage(coverF, 1024) });
+          if (!j.ok) throw new Error(j.error || "Cover upload failed.");
+          payload.cover_url = j.url;
+        }
+        if (audioF) payload.audio_url = await uploadMedia(audioF, "Uploading audio", (m) => say("muted", m));
+        if (videoF) payload.video_url = await uploadMedia(videoF, "Uploading video", (m) => say("muted", m));
+        say("muted", "Saving...");
+        const j = await postApi(payload);
+        if (!j.ok) throw new Error(j.error || "Couldn't save.");
+        const added = arEditId == null;
+        arFill(null);
+        say("ok", added ? "Release added. It is live on the 3D page." : "Saved.");
+        await loadContent();
+      } catch (e) {
+        say("err", e.message || "Couldn't save.");
+      }
+      btn.disabled = false;
     });
 
     async function start() {

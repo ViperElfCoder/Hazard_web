@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Hazard — Archive</title>
+  <meta name="description" content="Hazard's releases as an interactive 3D CD archive. Preview upcoming singles." />
+  <link rel="icon" type="image/png" href="../images/hazard-logo.png" />
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+  <style>
+    :root {
+      --text: #f5f3ff; --muted: #8e87a6; --accent: #c084fc; --line: rgba(255,255,255,0.16);
+      --pad: clamp(16px, 3vw, 40px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: #000; color: var(--text); }
+    body { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(60vmax 44vmax at 50% 36%, rgba(124,58,237,0.17), transparent 70%);
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    #gl.grabbing { cursor: grabbing; }
+    #gl.hit { cursor: pointer; }
+
+    /* ---------- loader ---------- */
+    #loader { position: fixed; inset: 0; z-index: 30; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem; transition: opacity 0.7s ease, visibility 0.7s; }
+    #loader.done { opacity: 0; visibility: hidden; }
+    #loader svg { width: 120px; height: 120px; animation: spin 7s linear infinite; }
+    #loader .count { font-size: clamp(3.2rem, 11vw, 6rem); font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+    #loader small { color: var(--muted); letter-spacing: 0.22em; font-size: 0.7rem; text-transform: uppercase; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- top bar ---------- */
+    .top { position: fixed; z-index: 10; left: 0; right: 0; top: 0; padding: calc(14px + env(safe-area-inset-top, 0px)) var(--pad) 0; display: flex; align-items: center; gap: 1.4rem; pointer-events: none; }
+    .top > * { pointer-events: auto; }
+    .brand { font-weight: 800; letter-spacing: -0.02em; font-size: 1.05rem; }
+    .brand sup { font-size: 0.5em; font-weight: 600; margin-left: 1px; }
+    .brand em { font-style: normal; color: var(--muted); font-weight: 500; font-size: 0.72rem; letter-spacing: 0.2em; margin-left: 0.7rem; }
+    .top nav a { color: var(--muted); font-size: 0.82rem; transition: color .2s; }
+    .top nav a:hover { color: var(--text); }
+    .toggle { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: rgba(0,0,0,0.5); backdrop-filter: blur(8px); }
+    .toggle button { padding: 0.28rem 0.85rem; font-size: 0.78rem; border-radius: 999px; color: var(--muted); transition: all .2s; }
+    .toggle button.on { background: var(--text); color: #000; font-weight: 600; }
+
+    /* ---------- wave mode HUD ---------- */
+    body .wave-ui, body .focus-ui { transition: opacity .45s ease, transform .45s ease, visibility .45s; }
+    body.mode-focus .wave-ui { opacity: 0; visibility: hidden; pointer-events: none !important; transform: translateY(12px); }
+    body.mode-wave .focus-ui { opacity: 0; visibility: hidden; pointer-events: none !important; transform: translateY(12px); }
+
+    #info { position: fixed; z-index: 8; left: var(--pad); bottom: 92px; max-width: min(620px, calc(100vw - 2 * var(--pad))); pointer-events: none; }
+    #info .meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.7rem; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; margin-bottom: 0.6rem; }
+    #info h1 { font-size: clamp(2.3rem, 6.2vw, 5rem); line-height: 1; letter-spacing: -0.04em; font-weight: 800; }
+    #info p { margin-top: 0.8rem; color: #b4adca; font-size: 0.92rem; max-width: 34rem; }
+    #info .go { margin-top: 1rem; pointer-events: auto; display: inline-flex; align-items: center; gap: 0.5rem; background: var(--text); color: #000; font-weight: 600; font-size: 0.85rem; padding: 0.6rem 1.15rem; border-radius: 999px; transition: transform .2s; }
+    #info .go:hover { transform: translateY(-2px); }
+    .swap { animation: swapIn .5s ease both; }
+    @keyframes swapIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    #tag { position: fixed; z-index: 7; left: 0; top: 0; pointer-events: none; will-change: transform; opacity: 0; transition: opacity .4s; }
+    #tag.on { opacity: 1; }
+    #tag .note { display: inline-block; background: #f6f2e8; color: #14110d; padding: 0.22rem 0.7rem; font-family: "Segoe Script", "Bradley Hand", "Brush Script MT", cursive; font-style: italic; font-size: 0.9rem; transform: rotate(-3deg); box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
+    #tag .chips { display: flex; gap: 4px; margin-top: 6px; }
+    #tag .chips span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.6rem; letter-spacing: 0.08em; border: 1px solid #fff; background: #000; padding: 0.12rem 0.4rem; text-transform: uppercase; }
+
+    #timeline { position: fixed; z-index: 8; left: var(--pad); right: var(--pad); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); height: 54px; }
+    .tl-line { position: absolute; left: 0; right: 0; top: 16px; height: 1px; background: var(--line); }
+    .tl-tick { position: absolute; top: 16px; width: 1px; height: 5px; background: rgba(255,255,255,0.22); }
+    .tl-tick.week { height: 9px; background: rgba(255,255,255,0.38); }
+    .tl-tick.month { height: 14px; top: 14px; background: rgba(255,255,255,0.7); }
+    .tl-month { position: absolute; top: 34px; transform: translateX(-50%); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.62rem; letter-spacing: 0.12em; color: var(--muted); }
+    .tl-today { position: absolute; top: 0; transform: translateX(-50%); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.58rem; letter-spacing: 0.1em; color: var(--accent); }
+    .tl-today::after { content: ""; display: block; margin: 3px auto 0; width: 1px; height: 12px; background: var(--accent); }
+    .tl-mark { position: absolute; top: 4px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 2px 8px; }
+    .tl-mark i { display: block; width: 9px; height: 9px; border-radius: 50%; background: #3b3552; border: 1px solid #6b6384; margin-top: 8px; transition: all .3s; }
+    .tl-mark b { position: absolute; top: 28px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.62rem; font-weight: 500; letter-spacing: 0.1em; color: var(--muted); white-space: nowrap; transition: color .3s; }
+    .tl-mark.on i { background: #fff; border-color: #fff; box-shadow: 0 0 0 5px rgba(255,255,255,0.12); }
+    .tl-mark.on b { color: #fff; }
+    .tl-month.hide { opacity: 0; }
+
+    /* ---------- focus mode HUD ---------- */
+    #back { position: fixed; z-index: 10; left: var(--pad); top: calc(64px + env(safe-area-inset-top, 0px)); display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--muted); padding: 0.3rem 0; }
+    #back:hover { color: var(--text); }
+    #player { position: fixed; z-index: 9; left: 0; right: 0; bottom: 0; padding: 0 var(--pad) calc(22px + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none; }
+    #player > * { pointer-events: auto; }
+    #player .chip { display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 999px; padding: 0.22rem 0.75rem; margin: 0 2px 0.7rem; color: #d9d2f0; background: rgba(0,0,0,0.5); }
+    #player .chip.hot { color: #000; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+    #player h2 { font-size: clamp(1.7rem, 4.4vw, 2.7rem); letter-spacing: -0.035em; font-weight: 800; line-height: 1.05; }
+    #player .sub { margin-top: 0.35rem; color: var(--muted); font-size: 0.82rem; }
+    .wavewrap { margin: 1rem auto 0; width: min(580px, 100%); }
+    #wave { display: block; width: 100%; height: 52px; cursor: pointer; }
+    .times { display: flex; justify-content: space-between; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.64rem; color: var(--muted); margin-top: 4px; letter-spacing: 0.08em; }
+    .controls { margin-top: 0.7rem; display: flex; align-items: center; justify-content: center; gap: 1.1rem; }
+    .controls button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; transition: all .2s; }
+    .controls button:hover:not(:disabled) { border-color: #fff; }
+    .controls button:disabled { opacity: 0.3; cursor: default; }
+    .controls button svg { width: 16px; height: 16px; fill: currentColor; }
+    .controls #play { width: 58px; height: 58px; background: var(--text); color: #000; border-color: var(--text); }
+    .controls #play svg { width: 22px; height: 22px; }
+    .row2 { margin-top: 0.9rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
+    .pill { border: 1px solid var(--line); border-radius: 999px; padding: 0.38rem 0.95rem; font-size: 0.78rem; color: #d9d2f0; background: rgba(0,0,0,0.5); transition: all .2s; }
+    .pill:hover { border-color: #fff; color: #fff; }
+    .note { margin-top: 0.75rem; font-size: 0.7rem; color: #6f6888; }
+    #hint { position: fixed; z-index: 8; right: var(--pad); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.62rem; letter-spacing: 0.14em; color: #6f6888; text-transform: uppercase; pointer-events: none; }
+    #fallback { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; text-align: center; padding: 2rem; background: #000; }
+    #fallback.on { display: flex; }
+
+    @media (max-width: 720px) {
+      .brand em, .top nav .full { display: none; }
+      .top { gap: 0.9rem; }
+      #info { bottom: 98px; }
+      #info p { display: none; }
+      #hint { display: none; }
+      .tl-mark b { font-size: 0.56rem; }
+      #player .sub { font-size: 0.76rem; }
+      .controls #play { width: 54px; height: 54px; }
+    }
+    @media (max-height: 640px) { .wavewrap, .note { display: none; } }
+    @media (prefers-reduced-motion: reduce) { #loader svg { animation: none; } .swap { animation: none; } }
+  </style>
+</head>
+<body class="mode-wave">
+  <div id="loader">
+    <svg viewBox="0 0 120 120" fill="none" stroke="#fff" stroke-opacity="0.8" stroke-width="1" aria-hidden="true">
+      <circle cx="60" cy="60" r="56"/><circle cx="60" cy="60" r="44" stroke-opacity="0.5"/><circle cx="60" cy="60" r="30" stroke-opacity="0.35"/><circle cx="60" cy="60" r="10"/>
+      <g stroke-opacity="0.35"><path d="M60 4V116M4 60H116M20 20L100 100M100 20L20 100"/></g>
+    </svg>
+    <div class="count" id="count">0</div>
+    <small>Preparing the archive</small>
+  </div>
+
+  <canvas id="gl" aria-label="Interactive 3D archive of Hazard releases"></canvas>
+
+  <header class="top">
+    <a class="brand" href="/">HAZARD<sup>™</sup><em>ARCHIVE</em></a>
+    <nav><a href="/">&larr; <span class="full">Back to </span>site</a></nav>
+    <div class="toggle wave-ui" id="toggle" role="group" aria-label="Layout">
+      <button class="on" data-view="wave" type="button">Wave</button>
+      <button data-view="shelf" type="button">Shelf</button>
+    </div>
+  </header>
+
+  <div id="tag" aria-hidden="true"><div class="note" id="tagNote"></div><div class="chips" id="tagChips"></div></div>
+
+  <section id="info" class="wave-ui">
+    <div class="meta" id="meta"></div>
+    <h1 id="title"></h1>
+    <p id="blurb"></p>
+    <button class="go" id="goBtn" type="button">Open release <span aria-hidden="true">&rarr;</span></button>
+  </section>
+
+  <section id="timeline" class="wave-ui" aria-label="Release timeline"></section>
+  <div id="hint" class="wave-ui">Drag &middot; scroll &middot; click a case</div>
+
+  <button id="back" class="focus-ui" type="button"><span aria-hidden="true">&larr;</span> Back to the wave</button>
+
+  <section id="player" class="focus-ui">
+    <div id="chips"></div>
+    <h2 id="pTitle"></h2>
+    <p class="sub" id="pSub"></p>
+    <div class="wavewrap">
+      <canvas id="wave" aria-label="Audio preview waveform. Click to seek."></canvas>
+      <div class="times"><span id="tNow">0:00</span><span id="tLen">0:45 preview</span></div>
+    </div>
+    <div class="controls">
+      <button id="prev" type="button" aria-label="Previous release"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
+      <button id="play" type="button" aria-label="Play preview"><svg id="icoPlay" viewBox="0 0 24 24"><path d="M7 4.5v15L20 12z"/></svg><svg id="icoPause" viewBox="0 0 24 24" style="display:none"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button id="next" type="button" aria-label="Next release"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5l10.5 7L4 19z"/></svg></button>
+    </div>
+    <div class="row2">
+      <button class="pill" id="openBtn" type="button">Close case</button>
+      <a class="pill" id="spotifyLink" href="#" target="_blank" rel="noopener noreferrer">Follow on Spotify</a>
+    </div>
+    <p class="note" id="pNote"></p>
+  </section>
+
+  <div id="fallback">
+    <h2>3D isn't available on this device</h2>
+    <p style="color:#8e87a6">Your browser couldn't start WebGL. You can still hear everything on the main site.</p>
+    <a class="pill" href="/">Back to the site</a>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
+
+    /* =====================================================================
+       Releases are managed in the admin panel ("3D Archive"). The list below
+       is only a safety copy, used if the site's database can't be reached.
+       ===================================================================== */
+    const SPOTIFY_ARTIST = "https://open.spotify.com/artist/193GclZwR4SuDMTuKiZdjp";
+    const FALLBACK_RELEASES = [
+      { slug: "el-lila-el-mozlema", title: "El Lila El Mozlema", date: "2027-01-04T00:00:00+02:00", genre: "Electronic", subgenre: "Synthwave", language: "Arabic", tracks: 1, length: "3:32",
+        cover: "/archive/covers/el-lila-el-mozlema.jpg", audio: "/archive/audio/el-lila-el-mozlema-preview.mp3", video: "/archive/video/el-lila-motion.mp4", spotify: "" },
+      { slug: "takser-3ezam", title: "Takser 3ezam", date: "2027-01-20T00:00:00+02:00", genre: "Hip Hop/Rap", subgenre: "Trap", language: "Arabic", tracks: 1, length: "2:54",
+        cover: "/archive/covers/takser-3ezam.jpg", audio: "/archive/audio/takser-3ezam-preview.mp3", video: "/archive/video/takser-3ezam-motion.mp4", spotify: "" }
+    ];
+    async function loadReleases() {
+      try {
+        const res = await fetch("/api/archive", { cache: "no-store" });
+        const j = await res.json();
+        if (j && j.ok) return { enabled: j.enabled !== false, list: j.tracks || [] };
+      } catch (_) {}
+      return { enabled: true, list: FALLBACK_RELEASES };
+    }
+    const archiveLoad = await loadReleases();
+    if (!archiveLoad.enabled) {                       // switched off in the admin panel
+      location.replace("/");
+      await new Promise(() => {});
+    }
+    const RELEASES = archiveLoad.list.map((r) => ({
+      slug: r.slug || ("t" + r.id), title: r.title, date: r.date,
+      genre: r.genre || "Music", subgenre: r.subgenre || "Single", language: r.language || "Arabic",
+      tracks: r.tracks || 1, length: r.length || "", cover: r.cover, audio: r.audio, video: r.video || "", spotify: r.spotify || ""
+    })).sort((a, b) => new Date(a.date) - new Date(b.date));
+    const N = RELEASES.length;
+    if (!N) {                                    // every release was removed
+      document.getElementById("fallback").innerHTML = '<h2>No releases yet</h2><p style="color:#8e87a6">New releases will show up here. Check back soon.</p><a class="pill" href="/">Back to the site</a>';
+      document.getElementById("fallback").classList.add("on");
+      document.getElementById("loader").classList.add("done");
+      await new Promise(() => {});
+    }
+
+    const $ = (s) => document.querySelector(s);
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const damp = (dt, rate) => 1 - Math.exp(-dt * rate);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const fmtTime = (s) => `${Math.floor(s / 60)}:${pad2(Math.floor(s % 60))}`;
+    const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Africa/Cairo" });
+    const daysUntil = (iso) => Math.ceil((new Date(iso) - Date.now()) / 86400000);
+    function status(rel) {
+      const d = daysUntil(rel.date);
+      if (d > 1) return { text: `In ${d} days`, out: false };
+      if (d === 1) return { text: "Tomorrow", out: false };
+      if (d === 0) return { text: "Today", out: false };
+      return { text: "Out now", out: true };
+    }
+
+    /* ---------------------------------------------------------------- renderer */
+    const canvas = $("#gl");
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+    } catch (err) {
+      $("#fallback").classList.add("on"); $("#loader").classList.add("done");
+      throw err;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.setClearColor(0x000000, 0);
+
+    const scene = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 80);
+    const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(-3, 4, 5); scene.add(key);
+    const rim = new THREE.PointLight(0xa66bff, 18, 14, 2); rim.position.set(2.8, 1.2, -2.5); scene.add(rim);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.25));
+
+    // a little floating dust for depth
+    const dustGeo = new THREE.BufferGeometry();
+    const dustN = 140, dustPos = new Float32Array(dustN * 3);
+    for (let i = 0; i < dustN; i++) { dustPos[i * 3] = (Math.random() - 0.5) * 14; dustPos[i * 3 + 1] = (Math.random() - 0.5) * 7; dustPos[i * 3 + 2] = -Math.random() * 9 + 1; }
+    dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
+    const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 0.018, color: 0xcdb8ff, transparent: true, opacity: 0.45, depthWrite: false }));
+    scene.add(dust);
+
+    /* ---------------------------------------------------------------- loading */
+    const manager = new THREE.LoadingManager();
+    const loader = new THREE.TextureLoader(manager);
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    function loadTex(url) {
+      const t = loader.load(url);
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, maxAniso);
+      return t;
+    }
+
+    /* ---------------------------------------------------------------- the case */
+    function gloss(w, h, opacity) {
+      return new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.07, envMapIntensity: 1.0, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+    }
+    function edges(w, h, d, opacity) {
+      return new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)),
+        new THREE.LineBasicMaterial({ color: 0xd6dcff, transparent: true, opacity })
+      );
+    }
+    function spineTexture(title) {
+      const c = document.createElement("canvas"); c.width = 96; c.height = 1024;
+      const g = c.getContext("2d");
+      g.fillStyle = "#0b0b0f"; g.fillRect(0, 0, 96, 1024);
+      g.fillStyle = "#c084fc"; g.fillRect(8, 8, 3, 1008);
+      g.translate(52, 512); g.rotate(-Math.PI / 2);
+      g.textBaseline = "middle"; g.textAlign = "left";
+      g.fillStyle = "#9a92b8"; g.font = "600 28px Inter, system-ui, sans-serif"; g.fillText("HAZARD", -490, 0);
+      g.fillStyle = "#f4f1ff"; g.font = "800 40px Inter, system-ui, sans-serif"; g.fillText(title.toUpperCase(), -330, 0);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      return t;
+    }
+    function setArt(mat, tex) { mat.map = tex; mat.emissiveMap = tex; mat.needsUpdate = true; }
+
+    function makeCase(rel, tex, index) {
+      const root = new THREE.Group();
+      const body = new THREE.Group(); root.add(body);
+      const D = 0.115;
+
+      const tray = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.014), new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.32, metalness: 0.4, envMapIntensity: 0.9 }));
+      tray.position.z = -0.05; body.add(tray);
+      const rearGloss = gloss(0.99, 0.99, 0.16); rearGloss.position.z = -0.0575; rearGloss.rotation.y = Math.PI; body.add(rearGloss);
+
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1, D), new THREE.MeshStandardMaterial({ color: 0x14141a, roughness: 0.4, metalness: 0.3 }));
+      spine.position.x = -0.535; body.add(spine);
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(D * 0.92, 0.97), new THREE.MeshBasicMaterial({ map: spineTexture(rel.title) }));
+      label.rotation.y = -Math.PI / 2; label.position.x = -0.5712; body.add(label);
+
+      const rimMat = new THREE.MeshPhysicalMaterial({ color: 0xcfd8ff, transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.6, depthWrite: false });
+      [[0, 0.492, 1.0, 0.016], [0, -0.492, 1.0, 0.016], [0.492, 0, 0.016, 0.968]].forEach(([x, y, w, h]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, D), rimMat); m.position.set(x, y, 0); body.add(m);
+      });
+      const frame = edges(1.0, 1.0, D, 0.3); frame.position.x = 0; body.add(frame);
+
+      // the disc, printed with the artwork
+      const disc = new THREE.Group(); disc.position.set(0.012, 0, -0.012); body.add(disc);
+      const printed = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.485, 128),
+        new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.28, metalness: 0.55, roughness: 0.3, envMapIntensity: 1.3, side: THREE.DoubleSide }));
+      disc.add(printed);
+      const hub = new THREE.Mesh(new THREE.RingGeometry(0.04, 0.135, 64),
+        new THREE.MeshPhysicalMaterial({ color: 0xcfd6e6, metalness: 0.9, roughness: 0.16, transparent: true, opacity: 0.5, envMapIntensity: 1.4, side: THREE.DoubleSide }));
+      hub.position.z = 0.0008; disc.add(hub);
+      const sheen = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.485, 128),
+        new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 1, roughness: 0.18, iridescence: 1, iridescenceIOR: 1.6, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      sheen.position.z = 0.0012; disc.add(sheen);
+
+      // the hinged front cover (pivot on the spine side)
+      const front = new THREE.Group(); front.position.x = -0.5; body.add(front);
+      const artMat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.5, roughness: 0.5, metalness: 0, envMapIntensity: 0.45 });
+      const art = new THREE.Mesh(new THREE.PlaneGeometry(0.985, 0.985), artMat); art.position.set(0.5, 0, 0.052); front.add(art);
+      const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.985, 0.985), new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.85 }));
+      paper.position.set(0.5, 0, 0.0515); paper.rotation.y = Math.PI; front.add(paper);
+      const fGloss = gloss(0.995, 0.995, 0.22); fGloss.position.set(0.5, 0, 0.0585); front.add(fGloss);
+      const fEdges = edges(1.0, 1.0, 0.014, 0.3); fEdges.position.set(0.5, 0, 0.055); front.add(fEdges);
+
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.08, 0.2), new THREE.MeshBasicMaterial({ visible: false }));
+      hit.userData.index = index; body.add(hit);
+
+      scene.add(root);
+      return { rel, index, root, body, front, disc, artMat, printedMat: printed.material, hit, tex, hover: 0, openAmt: 0, pulse: 0 };
+    }
+
+    const cases = [];
+    let assetsReady = false;
+    RELEASES.forEach((rel, i) => cases.push(makeCase(rel, loadTex(rel.cover), i)));
+
+    /* ---------------------------------------------------------------- state */
+    let mode = "wave";        // "wave" | "focus"
+    let layoutView = "wave";  // "wave" | "shelf"
+    let p = 0, pT = 0;        // scroll position (float) and its target
+    let focus = -1, caseOpen = false, openTimer = 0;
+    let userRY = 0, userRX = 0, spin = 0, spinVel = 0, ryVel = 0;
+    let activeShown = -1;
+    let hoverIdx = -1;
+    let ptr = { x: 0, y: 0 };
+    let viewW = 1, viewH = 1, aspect = 1, camZ = 5.2;
+
+
+    function visibleSize(dist) {
+      const h = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist;
+      return { w: h * camera.aspect, h };
+    }
+
+    function resize() {
+      viewW = window.innerWidth; viewH = window.innerHeight; aspect = viewW / viewH;
+      renderer.setSize(viewW, viewH, false);
+      camera.aspect = aspect;
+      camZ = aspect >= 1 ? 4.5 : 4.5 / (0.55 + aspect * 0.45);
+      camera.position.set(0, 0.12, camZ);
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    /* ---------------------------------------------------------------- layout */
+    function targetFor(i) {
+      const c = cases[i];
+      const t = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1 };
+      if (mode === "focus") {
+        if (i === focus) {
+          const d = camZ - 0.9;
+          const v = visibleSize(d);
+          const widthShare = aspect < 1 ? (caseOpen ? 0.5 : 0.72) : 0.68;
+          const fit = Math.min(v.w * widthShare, v.h * (viewH < 700 ? 0.34 : 0.39), 1.7);
+          t.s = fit;
+          t.y = v.h * (viewH < 700 ? 0.2 : 0.19);
+          t.z = 0.9;
+          t.x = caseOpen ? 0.34 * fit : 0;
+        } else {
+          const side = i < focus ? -1 : 1;
+          t.x = side * 10; t.z = -4; t.s = 0.8; t.ry = -side * 0.6;
+        }
+        return t;
+      }
+      const d = i - p;
+      const ad = Math.abs(d);
+      if (layoutView === "wave") {
+        t.x = d * (aspect < 1 ? 1.05 : 1.45);
+        t.z = -ad * 0.9 - 0.15 * d * d * 0.5;
+        t.y = Math.sin(d * 0.9) * 0.1 + 0.18;
+        t.ry = clamp(-d * 0.7 - 0.28 * Math.max(0, 1 - ad), -1.2, 1.2);
+        t.rx = 0.1; t.rz = -d * 0.035;
+        t.s = (1 - Math.min(ad * 0.07, 0.32)) * (aspect < 1 ? 0.9 : 1);
+      } else {
+        t.x = d * (aspect < 1 ? 1.1 : 1.3);
+        t.z = -ad * 0.15; t.y = 0.2;
+        t.ry = -d * 0.06; t.s = (ad < 0.5 ? 1.12 : 0.9) * (aspect < 1 ? 0.88 : 1);
+      }
+      return t;
+    }
+
+    /* ---------------------------------------------------------------- HUD: info + timeline */
+    const info = { meta: $("#meta"), title: $("#title"), blurb: $("#blurb") };
+    function setActive(i) {
+      if (i === activeShown) return;
+      activeShown = i;
+      const r = RELEASES[i], st = status(r);
+      info.meta.textContent = `${pad2(i + 1)} / ${pad2(N)}  ·  HAZARD  ·  ${new Date(r.date).getFullYear()}  ·  ${r.subgenre}  ·  ${r.tracks} TRACK${r.tracks > 1 ? "S" : ""}${r.length ? "  ·  " + r.length : ""}`;
+      info.title.textContent = r.title;
+      info.blurb.textContent = st.out ? `Out now. Listen to the preview or head to Spotify.` : `Upcoming release, ${fmtDate(r.date)} (Cairo time). Open it to hear a 45-second preview.`;
+      [info.meta, info.title, info.blurb].forEach((el) => { el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); });
+      $("#tagNote").textContent = `${r.subgenre.toLowerCase()} / ${r.language.toLowerCase()}`;
+      $("#tagChips").innerHTML = `<span>${r.genre}</span><span>${st.out ? "Out now" : "Upcoming"}</span>`;
+      document.querySelectorAll(".tl-mark").forEach((m, k) => m.classList.toggle("on", k === i));
+      setMotion(i);
+    }
+
+    function buildTimeline() {
+      const el = $("#timeline");
+      const dates = RELEASES.map((r) => new Date(r.date).getTime());
+      const DAY = 86400000;
+      let start = Math.min(Date.now(), ...dates) - 6 * DAY;
+      let end = Math.max(...dates) + 12 * DAY;
+      if (end - start < 30 * DAY) end = start + 30 * DAY;
+      const pct = (t) => ((t - start) / (end - start)) * 100;
+      let html = '<div class="tl-line"></div>';
+      const first = new Date(start); first.setHours(0, 0, 0, 0);
+      for (let t = first.getTime(); t <= end; t += DAY) {
+        const d = new Date(t);
+        const isMonth = d.getDate() === 1, isWeek = d.getDay() === 1;
+        html += `<span class="tl-tick ${isMonth ? "month" : isWeek ? "week" : ""}" style="left:${pct(t)}%"></span>`;
+        if (isMonth) html += `<span class="tl-month" style="left:${pct(t)}%">${d.toLocaleDateString("en-GB", { month: "short", year: "numeric" }).toUpperCase()}</span>`;
+      }
+      html += `<span class="tl-today" style="left:${pct(Date.now())}%">TODAY</span>`;
+      RELEASES.forEach((r, i) => {
+        const d = new Date(r.date);
+        const label = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "Africa/Cairo" }).toUpperCase();
+        html += `<button class="tl-mark" data-i="${i}" style="left:${pct(d.getTime())}%" aria-label="${r.title}, ${label}"><i></i><b>${label}</b></button>`;
+      });
+      el.innerHTML = html;
+      el.addEventListener("click", (e) => { const m = e.target.closest(".tl-mark"); if (m) pT = Number(m.dataset.i); });
+      // hide month labels that would sit on top of a release label
+      requestAnimationFrame(() => {
+        const marks = [...el.querySelectorAll(".tl-mark b")].map((b) => b.getBoundingClientRect());
+        el.querySelectorAll(".tl-month").forEach((m) => {
+          const r = m.getBoundingClientRect();
+          if (marks.some((b) => r.left < b.right + 6 && r.right > b.left - 6)) m.classList.add("hide");
+        });
+      });
+    }
+    buildTimeline();
+
+    $("#toggle").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-view]"); if (!b) return;
+      layoutView = b.dataset.view;
+      document.querySelectorAll("#toggle button").forEach((x) => x.classList.toggle("on", x === b));
+    });
+    $("#goBtn").addEventListener("click", () => enterFocus(clamp(Math.round(pT), 0, N - 1)));
+
+    /* ---------------------------------------------------------------- audio + waveform */
+    const audios = [];
+    const peaks = {};
+    let playing = false;
+    const waveCv = $("#wave"), wctx = waveCv.getContext("2d");
+
+    function getAudio(i) {
+      if (!audios[i]) {
+        const a = new Audio(); a.preload = "none"; a.src = RELEASES[i].audio;
+        a.addEventListener("ended", () => { a.currentTime = 0; setPlaying(false); });
+        a.addEventListener("loadedmetadata", () => { if (i === focus && isFinite(a.duration)) $("#tLen").textContent = `${fmtTime(a.duration)} preview`; });
+        audios[i] = a;
+      }
+      return audios[i];
+    }
+    function setPlaying(v) {
+      playing = v;
+      $("#icoPlay").style.display = v ? "none" : "";
+      $("#icoPause").style.display = v ? "" : "none";
+      $("#play").setAttribute("aria-label", v ? "Pause preview" : "Play preview");
+    }
+    function stopAll() { audios.forEach((a) => { if (a) { a.pause(); a.currentTime = 0; } }); setPlaying(false); }
+
+    async function loadPeaks(i) {
+      const slug = RELEASES[i].slug;
+      if (peaks[slug]) return peaks[slug];
+      try {
+        const buf = await (await fetch(RELEASES[i].audio)).arrayBuffer();
+        const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        const audio = await new AC(1, 44100, 44100).decodeAudioData(buf);
+        const ch = audio.getChannelData(0), bars = 120, size = Math.floor(ch.length / bars);
+        const arr = new Float32Array(bars);
+        for (let b = 0; b < bars; b++) { let sum = 0; for (let k = 0; k < size; k += 40) sum += Math.abs(ch[b * size + k]); arr[b] = sum / (size / 40); }
+        const max = Math.max(...arr) || 1;
+        peaks[slug] = Array.from(arr, (v) => Math.pow(v / max, 0.8));
+      } catch (_) {
+        peaks[slug] = Array.from({ length: 120 }, (_, b) => 0.35 + 0.3 * Math.abs(Math.sin(b * 0.7)));
+      }
+      return peaks[slug];
+    }
+
+    function drawWave() {
+      if (focus < 0) return;
+      const arr = peaks[RELEASES[focus].slug];
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = waveCv.clientWidth, h = waveCv.clientHeight;
+      if (waveCv.width !== Math.round(w * dpr)) { waveCv.width = Math.round(w * dpr); waveCv.height = Math.round(h * dpr); }
+      wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      wctx.clearRect(0, 0, w, h);
+      const a = audios[focus];
+      const prog = a && a.duration ? a.currentTime / a.duration : 0;
+      const bars = arr ? arr.length : 120, gap = 2, bw = Math.max(1.5, (w - gap * (bars - 1)) / bars);
+      for (let b = 0; b < bars; b++) {
+        const v = arr ? arr[b] : 0.15;
+        const bh = Math.max(3, v * (h - 6));
+        wctx.fillStyle = b / bars < prog ? "#c084fc" : "rgba(255,255,255,0.28)";
+        const x = b * (bw + gap), y = (h - bh) / 2;
+        wctx.beginPath(); wctx.roundRect ? wctx.roundRect(x, y, bw, bh, 1.5) : wctx.rect(x, y, bw, bh); wctx.fill();
+      }
+      $("#tNow").textContent = fmtTime(a ? a.currentTime : 0);
+    }
+    waveCv.addEventListener("click", (e) => {
+      const a = audios[focus]; if (!a) return;
+      const run = () => { if (a.duration) a.currentTime = ((e.offsetX) / waveCv.clientWidth) * a.duration; };
+      if (a.readyState < 1) { a.load(); a.addEventListener("loadedmetadata", run, { once: true }); } else run();
+    });
+
+    $("#play").addEventListener("click", () => {
+      if (focus < 0) return;
+      const a = getAudio(focus);
+      if (a.paused) {
+        audios.forEach((x, k) => { if (x && k !== focus) { x.pause(); x.currentTime = 0; } });
+        a.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      } else { a.pause(); setPlaying(false); }
+    });
+
+    /* ---------------------------------------------------------------- motion cover (video texture) */
+    const videos = {};
+    function showMotion(i, on) {
+      const c = cases[i], rel = RELEASES[i];
+      if (!rel.video) return;
+      if (on) {
+        if (!videos[i]) {
+          const v = document.createElement("video");
+          v.src = rel.video; v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto";
+          const vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.SRGBColorSpace;
+          videos[i] = { v, vt };
+        }
+        const { v, vt } = videos[i];
+        v.play().then(() => { setArt(c.artMat, vt); setArt(c.printedMat, vt); }).catch(() => {});
+      } else if (videos[i]) {
+        videos[i].v.pause(); setArt(c.artMat, c.tex); setArt(c.printedMat, c.tex);
+      }
+    }
+    let motionIdx = -1;
+    function setMotion(i) {
+      if (i === motionIdx) return;
+      if (motionIdx >= 0) showMotion(motionIdx, false);
+      motionIdx = i;
+      if (i >= 0) showMotion(i, true);
+    }
+
+    /* ---------------------------------------------------------------- focus mode */
+    function fillPlayer(i) {
+      const r = RELEASES[i], st = status(r);
+      $("#chips").innerHTML =
+        `<span class="chip hot">${st.out ? "Out now" : "Upcoming · " + st.text}</span>` +
+        `<span class="chip">${r.genre}</span><span class="chip">${r.subgenre}</span>` +
+        (r.video ? `<span class="chip">Motion cover</span>` : "");
+      $("#pTitle").textContent = r.title;
+      $("#pSub").textContent = `Hazard  ·  ${fmtDate(r.date)}  ·  ${r.language}${r.length ? "  ·  " + r.length + " full length" : ""}`;
+      $("#tLen").textContent = "0:45 preview"; $("#tNow").textContent = "0:00";
+      $("#spotifyLink").href = r.spotify || SPOTIFY_ARTIST;
+      $("#spotifyLink").textContent = st.out ? "Listen on Spotify" : "Follow on Spotify";
+      $("#pNote").textContent = st.out ? "" : `This is a short preview. The full song arrives on ${fmtDate(r.date)}.`;
+      $("#prev").disabled = i <= 0; $("#next").disabled = i >= N - 1;
+      loadPeaks(i).then(() => { if (focus === i) drawWave(); });
+      drawWave();
+      updateOpenBtn();
+    }
+    function updateOpenBtn() { $("#openBtn").textContent = caseOpen ? "Close case" : "Open case"; }
+
+    function enterFocus(i) {
+      if (i < 0 || i >= N) return;
+      const prev = focus;
+      if (prev >= 0 && prev !== i) { stopAll(); }
+      mode = "focus"; focus = i; document.body.className = "mode-focus";
+      userRX = 0; userRY = 0; ryVel = 0; caseOpen = false;
+      fillPlayer(i);
+      clearTimeout(openTimer);
+      openTimer = setTimeout(() => { caseOpen = true; updateOpenBtn(); }, reduceMotion ? 50 : (RELEASES[i].video ? 1700 : 800));
+      setMotion(i);
+    }
+    function exitFocus() {
+      if (mode !== "focus") return;
+      clearTimeout(openTimer);
+      stopAll();
+      pT = p = focus; mode = "wave"; document.body.className = "mode-wave";
+      focus = -1; caseOpen = false; activeShown = -1;
+    }
+    $("#back").addEventListener("click", exitFocus);
+    $("#prev").addEventListener("click", () => enterFocus(focus - 1));
+    $("#next").addEventListener("click", () => enterFocus(focus + 1));
+    $("#openBtn").addEventListener("click", () => { caseOpen = !caseOpen; updateOpenBtn(); });
+
+    /* ---------------------------------------------------------------- pointer / keyboard */
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    function pick(clientX, clientY) {
+      ndc.set((clientX / viewW) * 2 - 1, -(clientY / viewH) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const hits = ray.intersectObjects(cases.map((c) => c.hit), false);
+      return hits.length ? hits[0].object.userData.index : -1;
+    }
+    let down = null, dragging = false, lastX = 0, lastY = 0, snapTimer = 0;
+    canvas.addEventListener("pointerdown", (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      down = { x: e.clientX, y: e.clientY }; lastX = e.clientX; lastY = e.clientY; dragging = false;
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      ptr.x = (e.clientX / viewW - 0.5) * 2; ptr.y = (e.clientY / viewH - 0.5) * 2;
+      if (!down) {
+        if (mode === "wave") { hoverIdx = pick(e.clientX, e.clientY); canvas.classList.toggle("hit", hoverIdx >= 0); }
+        return;
+      }
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      if (!dragging && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { dragging = true; canvas.classList.add("grabbing"); }
+      if (!dragging) return;
+      if (mode === "wave") { pT = clamp(pT - dx * 0.0065, -0.35, N - 0.65); }
+      else { userRY += dx * 0.009; ryVel = dx * 0.009; userRX = clamp(userRX + dy * 0.006, -0.65, 0.65); }
+    });
+    function endPointer(e) {
+      if (!down) return;
+      const wasDrag = dragging;
+      down = null; dragging = false; canvas.classList.remove("grabbing");
+      if (!wasDrag) {
+        const i = pick(e.clientX, e.clientY);
+        if (mode === "wave" && i >= 0) { if (Math.round(pT) === i) enterFocus(i); else pT = i; }
+      } else if (mode === "wave") pT = clamp(Math.round(pT), 0, N - 1);
+    }
+    canvas.addEventListener("pointerup", endPointer);
+    canvas.addEventListener("pointercancel", endPointer);
+    canvas.addEventListener("pointerleave", () => { hoverIdx = -1; canvas.classList.remove("hit"); });
+    canvas.addEventListener("wheel", (e) => {
+      if (mode !== "wave") return;
+      e.preventDefault();
+      pT = clamp(pT + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 0.0016, -0.35, N - 0.65);
+      clearTimeout(snapTimer); snapTimer = setTimeout(() => { pT = clamp(Math.round(pT), 0, N - 1); }, 160);
+    }, { passive: false });
+    canvas.addEventListener("dblclick", () => { if (mode === "focus") { userRY = Math.round(userRY / (Math.PI * 2)) * Math.PI * 2; userRX = 0; } });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") exitFocus();
+      else if (e.key === "ArrowRight") { mode === "wave" ? (pT = clamp(Math.round(pT) + 1, 0, N - 1)) : enterFocus(Math.min(N - 1, focus + 1)); }
+      else if (e.key === "ArrowLeft") { mode === "wave" ? (pT = clamp(Math.round(pT) - 1, 0, N - 1)) : enterFocus(Math.max(0, focus - 1)); }
+      else if (e.key === "Enter" && mode === "wave") enterFocus(clamp(Math.round(pT), 0, N - 1));
+      else if (e.key === " " && mode === "focus") { e.preventDefault(); $("#play").click(); }
+    });
+
+    /* ---------------------------------------------------------------- loop */
+    const tmp = new THREE.Vector3();
+    const tagEl = $("#tag"); let tagX = 0, tagY = 0;
+    let last = performance.now(), time = 0;
+
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      update(dt);
+      renderer.render(scene, camera);
+    }
+
+    function update(dt) {
+      time += dt;
+
+      p += (pT - p) * damp(dt, 6);
+      if (mode === "wave") setActive(clamp(Math.round(p), 0, N - 1));
+
+      // spin + user rotation inertia
+      spinVel += ((playing && caseOpen ? 2.2 : 0) - spinVel) * damp(dt, 3);
+      spin += spinVel * dt;
+      if (mode === "focus" && !down) { userRY += ryVel; ryVel *= Math.pow(0.0008, dt); }
+
+      // pulse from the waveform while playing
+      let pulseTarget = 0;
+      if (mode === "focus" && playing) {
+        const a = audios[focus], arr = peaks[RELEASES[focus].slug];
+        if (a && arr && a.duration) pulseTarget = arr[Math.min(arr.length - 1, Math.floor((a.currentTime / a.duration) * arr.length))] || 0;
+      }
+
+      for (let i = 0; i < cases.length; i++) {
+        const c = cases[i], t = targetFor(i);
+        const k = damp(dt, mode === "focus" ? 5.5 : 6.5);
+        const isFocus = mode === "focus" && i === focus;
+        c.hover += (((mode === "wave" && hoverIdx === i && !down) ? 1 : 0) - c.hover) * damp(dt, 9);
+        const h = c.hover;
+
+        c.root.position.x += (t.x - c.root.position.x) * k;
+        c.root.position.y += (t.y + h * 0.04 + (reduceMotion ? 0 : Math.sin(time * 0.9 + i * 1.7) * 0.012) - c.root.position.y) * k;
+        c.root.position.z += (t.z + h * 0.3 - c.root.position.z) * k;
+        c.root.rotation.x += (t.rx - h * 0.04 - c.root.rotation.x) * k;
+        const sway = (mode === "wave" && !reduceMotion) ? Math.sin(time * 0.55 + i * 1.3) * 0.08 : 0;
+        c.root.rotation.y += (t.ry * (1 - h * 0.35) + sway - c.root.rotation.y) * k;
+        c.root.rotation.z += (t.rz - c.root.rotation.z) * k;
+        const sc = c.root.scale.x + (t.s - c.root.scale.x) * k;
+        c.pulse += (((isFocus ? pulseTarget : 0)) - c.pulse) * damp(dt, 10);
+        c.root.scale.setScalar(sc * (1 + c.pulse * 0.018));
+
+        // user rotation applies to the body in focus mode
+        const wantY = isFocus ? userRY : 0, wantX = isFocus ? userRX : 0;
+        c.body.rotation.y += (wantY - c.body.rotation.y) * damp(dt, isFocus ? 14 : 6);
+        c.body.rotation.x += (wantX - c.body.rotation.x) * damp(dt, isFocus ? 14 : 6);
+
+        // open / close
+        const open = isFocus && caseOpen;
+        c.openAmt += ((open ? 1 : 0) - c.openAmt) * damp(dt, 4.2);
+        c.front.rotation.y = -2.42 * (1 - Math.pow(1 - c.openAmt, 2.2));
+        c.disc.position.z = -0.012 + c.openAmt * 0.085;
+        c.disc.rotation.z = isFocus ? spin : c.disc.rotation.z;
+        c.artMat.emissiveIntensity = 0.5 + c.pulse * 0.35;
+      }
+
+      // soft camera drift following the pointer
+      const px = reduceMotion ? 0 : ptr.x, py = reduceMotion ? 0 : ptr.y;
+      camera.position.x += (px * 0.28 - camera.position.x) * damp(dt, 2.5);
+      camera.position.y += ((0.12 - py * 0.14) - camera.position.y) * damp(dt, 2.5);
+      camera.lookAt(0, 0.05, 0);
+      dust.rotation.y = time * 0.012; dust.position.x = -camera.position.x * 0.6;
+      rim.intensity = 18 + (mode === "focus" ? cases[focus].pulse * 30 : 0);
+
+      // handwritten label follows the active case
+      if (mode === "wave" && activeShown >= 0 && viewW > 520) {
+        const c = cases[activeShown];
+        tmp.set(0.62, 0.55, 0.06); c.body.localToWorld(tmp); tmp.project(camera);
+        const sx = (tmp.x * 0.5 + 0.5) * viewW, sy = (-tmp.y * 0.5 + 0.5) * viewH;
+        tagX += (sx - 14 - tagX) * damp(dt, 8); tagY += (sy - 66 - tagY) * damp(dt, 8);
+        tagEl.style.transform = `translate(${tagX.toFixed(1)}px, ${tagY.toFixed(1)}px)`;
+        tagEl.classList.add("on");
+      } else tagEl.classList.remove("on");
+
+      if (mode === "focus") drawWave();
+    }
+
+    /* ---------------------------------------------------------------- start */
+    const countEl = $("#count");
+    let shown = 0, loaded = 0, finished = false;
+    const t0 = performance.now();
+    manager.onProgress = (url, done, total) => { loaded = total ? done / total : 1; };
+    manager.onLoad = () => { loaded = 1; };
+    requestAnimationFrame(frame);
+    setActive(0);
+    (function tick() {
+      const minTime = Math.min(1, (performance.now() - t0) / 1100);
+      const target = Math.min(loaded, minTime) * 100;
+      shown += (target - shown) * 0.12;
+      countEl.textContent = Math.min(100, Math.round(shown));
+      if (shown > 99.2 && loaded >= 1 && minTime >= 1) {
+        countEl.textContent = "100"; finished = true;
+        setTimeout(() => $("#loader").classList.add("done"), 250);
+        window.__archiveReady = true;
+        return;
+      }
+      requestAnimationFrame(tick);
+    })();
+    window.__archive = { step: (n, dt = 0.05) => { for (let k = 0; k < n; k++) update(dt); }, enterFocus, exitFocus, get state() { return { mode, focus, p, pT, caseOpen, playing }; }, setView: (v) => { layoutView = v; }, setP: (v) => { pT = v; } };
+  </script>
+</body>
+</html>

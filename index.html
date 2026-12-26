@@ -455,6 +455,7 @@
   </div>
   <div class="wrap">
     <nav aria-label="Primary">
+      <a id="openArchiveBtn" class="btn ghost" href="/archive/" style="display:none">3D Archive</a>
       <button id="openMyBtn" class="btn ghost" type="button">My tickets</button>
       <button id="openBizBtn" class="btn ghost" type="button">Wanna do business?</button>
       <button id="openTicketBtn" class="btn ghost" type="button">Book</button>
@@ -945,6 +946,11 @@ Making different music عن بقيه الخلق.</p>
     });
 
     render();
+    // The 3D Archive button only shows while the archive is switched on in the admin panel
+    fetch("/api/archive?lite=1").then((r) => r.json()).then((j) => {
+      const b = document.getElementById("openArchiveBtn");
+      if (b && j && j.ok && j.enabled) b.style.display = "";
+    }).catch(() => {});
     fetch("/api/posts").then((r) => r.json()).then((j) => {
       if (j && j.ok) { posts = j.posts || []; renderInstagram(); if (activeCat !== "releases") render(); }
     }).catch(() => {});
