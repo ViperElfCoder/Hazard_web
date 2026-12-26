@@ -455,7 +455,6 @@
   </div>
   <div class="wrap">
     <nav aria-label="Primary">
-      <a id="openArchiveBtn" class="btn ghost" href="/archive/" style="display:none">3D Archive</a>
       <button id="openMyBtn" class="btn ghost" type="button">My tickets</button>
       <button id="openBizBtn" class="btn ghost" type="button">Wanna do business?</button>
       <button id="openTicketBtn" class="btn ghost" type="button">Book</button>
@@ -465,6 +464,8 @@
       <img class="hero-logo" src="images/hazard-logo.png" alt="Hazard music producer logo" />
       <h1>Hazard</h1>
     </header>
+
+    <section id="archive" hidden aria-label="3D archive of releases" style="margin:0 0 40px"></section>
 
     <section id="catalog" class="dashboard" aria-label="Interactive beat catalog">
       <aside>
@@ -946,10 +947,16 @@ Making different music عن بقيه الخلق.</p>
     });
 
     render();
-    // The 3D Archive button only shows while the archive is switched on in the admin panel
-    fetch("/api/archive?lite=1").then((r) => r.json()).then((j) => {
-      const b = document.getElementById("openArchiveBtn");
-      if (b && j && j.ok && j.enabled) b.style.display = "";
+    // The 3D section only appears while it is switched on and has something to show
+    fetch("/api/archive?lite=1", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+      if (!j || !j.ok || !j.enabled || !j.count) return;
+      const box = document.getElementById("archive");
+      const frame = document.createElement("iframe");
+      frame.src = "/archive/";
+      frame.title = "3D archive of releases";
+      frame.style.cssText = "display:block;width:100%;height:min(600px,80vh);border:1px solid #4a3270;border-radius:16px;background:#0d0a14";
+      box.appendChild(frame);
+      box.hidden = false;
     }).catch(() => {});
     fetch("/api/posts").then((r) => r.json()).then((j) => {
       if (j && j.ok) { posts = j.posts || []; renderInstagram(); if (activeCat !== "releases") render(); }

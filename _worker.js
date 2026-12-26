@@ -676,6 +676,11 @@ async function ensureArchive(env) {
     stmts.push(env.DB.prepare("INSERT OR IGNORE INTO site_settings (key, value) VALUES ('archive_enabled', '1')"));
     await env.DB.batch(stmts);
   }
+  // Adds the "hide on release date" choice once, to databases made before it existed
+  try {
+    await env.DB.prepare("ALTER TABLE archive_tracks ADD COLUMN hide_after INTEGER NOT NULL DEFAULT 0").run();
+    await env.DB.prepare("UPDATE archive_tracks SET duration = '2:45' WHERE slug = 'takser-3ezam' AND duration = '2:54'").run();
+  } catch (_) {} // already added
   archiveReady = true;
 }
 
@@ -709,9 +714,12 @@ async function handleArchive(request, env, url) {
   if (request.method !== "GET") return json({ ok: false }, 405);
   await ensureArchive(env);
   const enabled = await archiveEnabled(env);
-  if (!enabled || url.searchParams.get("lite")) return archiveJson({ ok: true, enabled, tracks: [] });
+  if (!enabled) return archiveJson({ ok: true, enabled, count: 0, tracks: [] });
   const { results } = await env.DB.prepare("SELECT * FROM archive_tracks ORDER BY release_date ASC, id ASC").all();
-  return archiveJson({ ok: true, enabled: true, tracks: (results || []).map(mapTrack) });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
+  const visible = (results || []).filter((r) => !(r.hide_after && r.release_date <= today));
+  const tracks = url.searchParams.get("lite") ? [] : visible.map(mapTrack);
+  return archiveJson({ ok: true, enabled: true, count: visible.length, tracks });
 }
 
 async function archiveAdminState(env) {
@@ -719,7 +727,7 @@ async function archiveAdminState(env) {
   const { results } = await env.DB.prepare("SELECT * FROM archive_tracks ORDER BY release_date ASC, id ASC").all();
   return {
     enabled: await archiveEnabled(env),
-    tracks: (results || []).map((r) => Object.assign(mapTrack(r), { release_date: r.release_date }))
+    tracks: (results || []).map((r) => Object.assign(mapTrack(r), { release_date: r.release_date, hide_after: r.hide_after }))
   };
 }
 
@@ -841,6 +849,7 @@ async function archiveAction(env, b, action) {
     const duration = /^\d{1,2}:\d{2}$/.test(String(b.duration || "")) ? String(b.duration) : "";
     const genre = clean(b.genre, 40), subgenre = clean(b.subgenre, 40), language = clean(b.language, 40);
     const spotify = safeLink(b.spotify);
+    const hideAfter = b.hide_after ? 1 : 0;
     for (const u of [b.cover_url, b.audio_url, b.video_url]) {
       if (u != null && u !== "" && !ASSET_URL.test(String(u))) return json({ ok: false, error: "Bad request" }, 400);
     }
@@ -848,8 +857,8 @@ async function archiveAction(env, b, action) {
     if (id == null) {
       if (!b.cover_url || !b.audio_url) return json({ ok: false, error: "Add a cover image and a preview audio file." }, 400);
       const res = await env.DB.prepare(
-        "INSERT INTO archive_tracks (slug, title, release_date, genre, subgenre, language, duration, spotify, cover_url, audio_url, video_url, created_at) VALUES ('', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-      ).bind(title, date, genre, subgenre, language, duration, spotify, String(b.cover_url), String(b.audio_url), String(b.video_url || ""), new Date().toISOString()).run();
+        "INSERT INTO archive_tracks (slug, title, release_date, genre, subgenre, language, duration, spotify, cover_url, audio_url, video_url, created_at, hide_after) VALUES ('', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).bind(title, date, genre, subgenre, language, duration, spotify, String(b.cover_url), String(b.audio_url), String(b.video_url || ""), new Date().toISOString(), hideAfter).run();
       return json({ ok: true, id: res.meta.last_row_id });
     }
 
@@ -860,8 +869,8 @@ async function archiveAction(env, b, action) {
     const audio = b.audio_url ? String(b.audio_url) : old.audio_url;
     const video = b.remove_video ? "" : (b.video_url ? String(b.video_url) : (old.video_url || ""));
     await env.DB.prepare(
-      "UPDATE archive_tracks SET title = ?, release_date = ?, genre = ?, subgenre = ?, language = ?, duration = ?, spotify = ?, cover_url = ?, audio_url = ?, video_url = ? WHERE id = ?"
-    ).bind(title, date, genre, subgenre, language, duration, spotify, cover, audio, video, id).run();
+      "UPDATE archive_tracks SET title = ?, release_date = ?, genre = ?, subgenre = ?, language = ?, duration = ?, spotify = ?, cover_url = ?, audio_url = ?, video_url = ?, hide_after = ? WHERE id = ?"
+    ).bind(title, date, genre, subgenre, language, duration, spotify, cover, audio, video, hideAfter, id).run();
     if (cover !== old.cover_url) await dropAsset(env, old.cover_url);
     if (audio !== old.audio_url) await dropAsset(env, old.audio_url);
     if (video !== (old.video_url || "")) await dropAsset(env, old.video_url);

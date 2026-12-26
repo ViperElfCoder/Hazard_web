@@ -141,12 +141,12 @@
       </div>
 
       <div class="panel">
-        <h2>3D Archive <span class="muted">(the 3D release page at /archive/)</span></h2>
+        <h2>3D Archive <span class="muted">(the 3D releases on your main page)</span></h2>
         <div class="tools">
           <strong id="arState"></strong>
           <button id="arToggle" class="btn" type="button">Turn off</button>
         </div>
-        <p class="muted" style="margin:0.5rem 0 0.9rem">When it is off, the "3D Archive" button disappears from your site and anyone who opens /archive/ is sent back to the home page. Your releases below are kept.</p>
+        <p class="muted" style="margin:0.5rem 0 0.9rem">When it is off, the whole 3D section (covers, videos, audio) disappears from your main page. Your releases below are kept.</p>
         <div id="arList"></div>
         <h3 id="arFormTitle" style="margin:1.1rem 0 0.6rem;font-size:0.95rem">Add a release</h3>
         <div class="form-grid">
@@ -167,6 +167,9 @@
           </label>
           <label class="field">Language
             <input id="arLang" maxlength="40" value="Arabic" />
+          </label>
+          <label class="field wide">When the release date arrives
+            <select id="arHide"><option value="0">Keep it on the site</option><option value="1">Make it disappear</option></select>
           </label>
           <label class="field wide">Spotify link (add it after the release)
             <input id="arSpotify" placeholder="https://open.spotify.com/..." />
@@ -617,6 +620,7 @@
       $("#arSub").value = t ? t.subgenre : "Trap";
       $("#arLang").value = t ? t.language : "Arabic";
       $("#arSpotify").value = t ? t.spotify : "";
+      $("#arHide").value = t && (t.hide_after || t.hideAfter) ? "1" : "0";
       ["#arCover", "#arAudio", "#arVideo"].forEach((s) => { $(s).value = ""; });
       $("#arVidRemove").checked = false;
       $("#arVidRow").classList.toggle("hidden", !(t && t.video));
@@ -655,7 +659,7 @@
 
     $("#arToggle").addEventListener("click", async () => {
       const next = !archiveState.enabled;
-      if (!next && !confirm("Turn off the 3D Archive? The button disappears from your site and /archive/ sends visitors home.")) return;
+      if (!next && !confirm("Turn off the 3D Archive? The whole 3D section disappears from your main page.")) return;
       const j = await postApi({ action: "archive_set", enabled: next });
       if (j.ok) loadContent().catch(() => {});
     });
@@ -693,7 +697,7 @@
         const payload = {
           action: "archive_save", id: arEditId, title, release_date: date,
           genre: $("#arGenre").value.trim(), subgenre: $("#arSub").value.trim(), language: $("#arLang").value.trim(),
-          duration: $("#arLen").value.trim(), spotify: $("#arSpotify").value.trim(), remove_video: $("#arVidRemove").checked
+          duration: $("#arLen").value.trim(), spotify: $("#arSpotify").value.trim(), hide_after: $("#arHide").value === "1", remove_video: $("#arVidRemove").checked
         };
         if (coverF) {
           say("muted", "Uploading cover...");

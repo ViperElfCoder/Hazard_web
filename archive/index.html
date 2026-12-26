@@ -205,9 +205,14 @@
       } catch (_) {}
       return { enabled: true, list: FALLBACK_RELEASES };
     }
+    // This page now lives inside the main page. Opened on its own, it goes there.
+    const embedded = window.self !== window.top;
+    if (!embedded) { location.replace("/#archive"); await new Promise(() => {}); }
+    const st = document.createElement("style");
+    st.textContent = "header.top{display:none!important} canvas#gl{touch-action:pan-y!important}";
+    document.head.appendChild(st);
     const archiveLoad = await loadReleases();
     if (!archiveLoad.enabled) {                       // switched off in the admin panel
-      location.replace("/");
       await new Promise(() => {});
     }
     const RELEASES = archiveLoad.list.map((r) => ({
@@ -667,6 +672,7 @@
     canvas.addEventListener("pointercancel", endPointer);
     canvas.addEventListener("pointerleave", () => { hoverIdx = -1; canvas.classList.remove("hit"); });
     canvas.addEventListener("wheel", (e) => {
+      if (embedded && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // let the page scroll
       if (mode !== "wave") return;
       e.preventDefault();
       pT = clamp(pT + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 0.0016, -0.35, N - 0.65);
